@@ -1,7 +1,9 @@
 package com.danieltifui.punga.ui.theme
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 @Composable
 fun categoryColor(category: String): Color {
@@ -20,3 +22,8 @@ fun categoryColor(category: String): Color {
         else -> c.catOther
     }
 }
+
+// onCat din design: iconița de pe avatarul umplut cu culoarea categoriei
+@Composable
+fun onCatColor(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFFFFFDF8) else Color(0xFF0F1615)

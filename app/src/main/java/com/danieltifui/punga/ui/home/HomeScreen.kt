@@ -2,6 +2,8 @@ package com.danieltifui.punga.ui.home
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,11 +17,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,9 +36,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.danieltifui.punga.domain.model.Transaction
+import com.danieltifui.punga.domain.model.TransactionType
 import com.danieltifui.punga.domain.summary.CategoryTotal
 import com.danieltifui.punga.domain.summary.SpendingSummary
 import com.danieltifui.punga.ui.components.categoryIcon
@@ -48,6 +56,25 @@ import com.danieltifui.punga.ui.theme.categoryColor
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import android.provider.Settings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul exact
+import com.danieltifui.punga.ui.theme.onCatColor
+import kotlin.time.Duration.Companion.milliseconds
 
 private val ro: Locale = Locale.forLanguageTag("ro-RO")
 
@@ -151,7 +178,7 @@ fun HomeScreen(
 
             if (summary != null && selected != null && summary.byCategory.isNotEmpty()) {
                 item { DonutCard(summary) }
-                item { CategoriesCard(summary) }
+                item { CategoriesCard(summary, state.monthTransactions, onSeeAll = onOpenTransactions) }
             }
 
             item { TrustNote() }
@@ -380,55 +407,212 @@ private fun DonutCard(summary: SpendingSummary) {
     }
 }
 
+// Lasă un element să iasă cu [amount] în stânga și în dreapta (margin negativ din design)
+private fun Modifier.bleed(amount: Dp): Modifier = layout { measurable, constraints ->
+    val extra = amount.roundToPx() * 2
+    val width = constraints.maxWidth + extra
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
+private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
 @Composable
-private fun CategoriesCard(summary: SpendingSummary) {
+private fun CategoriesCard(
+    summary: SpendingSummary,
+    transactions: List<Transaction>,
+    onSeeAll: () -> Unit
+) {
     val maxMinor = summary.byCategory.maxOfOrNull { it.total.minorUnits } ?: 0L
-    PungaCard {
-        Text("Unde s-au dus banii", style = PungaType.titleMd)
+    // O singură categorie deschisă odată
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // „Elimină animațiile” din setările telefonului: fără tranziție
+    val context = LocalContext.current
+    val animate = remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }
+
+    PungaCard(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 16.dp)) {
+        Text("Unde s-au dus banii", style = PungaType.titleMd, modifier = Modifier.padding(horizontal = 8.dp))
         Spacer(Modifier.height(4.dp))
-        summary.byCategory.forEach { CategoryRow(it, maxMinor) }
+        summary.byCategory.forEach { item ->
+            val inCategory = transactions
+                .filter { it.type == TransactionType.EXPENSE && (it.category ?: "Altele") == item.category }
+                .sortedByDescending { it.date }
+            CategoryBlock(
+                item = item,
+                maxMinor = maxMinor,
+                transactions = inCategory,
+                open = expanded == item.category,
+                animate = animate,
+                onToggle = { expanded = if (expanded == item.category) null else item.category },
+                onSeeAll = onSeeAll
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CategoryBlock(
+    item: CategoryTotal,
+    maxMinor: Long,
+    transactions: List<Transaction>,
+    open: Boolean,
+    animate: Boolean,
+    onToggle: () -> Unit,
+    onSeeAll: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val color = categoryColor(item.category)
+    val onCat = onCatColor()
+    val fraction = if (maxMinor == 0L) 0f else (item.total.minorUnits.toFloat() / maxMinor).coerceIn(0f, 1f)
+
+    // Fundal, avatar și pistă: 400 ms, curba standard
+    val colorSpec = tween<Color>(if (animate) 400 else 0, easing = StandardEasing)
+    val container by animateColorAsState(
+        if (open) colors.surfaceContainerHighest else colors.surfaceContainerHighest.copy(alpha = 0f),
+        colorSpec, label = "container"
+    )
+    val avatarBg by animateColorAsState(if (open) color else color.copy(alpha = 0.14f), colorSpec, label = "avatar")
+    val iconTint by animateColorAsState(if (open) onCat else color, colorSpec, label = "icon")
+    val track by animateColorAsState(
+        if (open) colors.surfaceContainerLowest else colors.surfaceContainerHighest, colorSpec, label = "track"
+    )
+
+    // Dacă lista nouă iese din ecran, o aducem în vedere după deschidere
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(open) {
+        if (open) {
+            delay((if (animate) 450L else 0L).milliseconds)
+            requester.bringIntoView()
+        }
+    }
+
+    val count = transactions.size
+    val description = "${item.category}, ${item.total.format()} lei, ${percentText(item.percent)} din cheltuieli, " +
+            "$count tranzacții"
+
+    Column(
+        Modifier.fillMaxWidth()
+            .bringIntoViewRequester(requester)
+            .background(container, MaterialTheme.shapes.medium)
+            .padding(horizontal = 8.dp)
+    ) {
+        // Rândul categoriei (zona de apăsare iese 8dp până la marginea containerului)
+        Row(
+            Modifier.bleed(8.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .clickable(role = Role.Button, onClickLabel = if (open) "Restrânge" else "Extinde", onClick = onToggle)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = description
+                    stateDescription = if (open) "extins" else "restrâns"
+                }
+                .heightIn(min = 72.dp)
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier.size(40.dp).background(avatarBg, MaterialTheme.shapes.medium),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(categoryIcon(item.category), contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text(
+                        item.category,
+                        style = PungaType.body.copy(fontWeight = if (open) FontWeight.Bold else null),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(item.total.format(), style = PungaType.amountMd)
+                        Text(percentText(item.percent), style = PungaType.caption, color = colors.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(track)) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(color, RoundedCornerShape(99.dp)))
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = open,
+            enter = expandVertically(tween(if (animate) 400 else 0, easing = EmphasizedDecelerate)) +
+                    fadeIn(tween(if (animate) 300 else 0, delayMillis = if (animate) 50 else 0)),
+            exit = shrinkVertically(tween(if (animate) 350 else 0, easing = EmphasizedAccelerate)) +
+                    fadeOut(tween(if (animate) 200 else 0, easing = EmphasizedAccelerate))
+        ) {
+            // Până la 6 tranzacții: toate. Peste 6: primele 5 + „Vezi toate”
+            val tooMany = transactions.size > 6
+            val shown = if (tooMany) transactions.take(5) else transactions
+            Column(Modifier.padding(bottom = 8.dp)) {
+                shown.forEachIndexed { index, tx ->
+                    if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                    TransactionLine(tx)
+                }
+                if (tooMany) {
+                    HorizontalDivider(color = colors.outlineVariant)
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button, onClick = onSeeAll),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            "Vezi toate cele ${transactions.size} tranzacții",
+                            style = PungaType.bodySm.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                            color = colors.primary
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun CategoryRow(item: CategoryTotal, maxMinor: Long) {
+private fun TransactionLine(tx: Transaction) {
     val colors = MaterialTheme.colorScheme
-    val color = categoryColor(item.category)
-    // Bara e relativă la cea mai mare categorie; procentul afișat e din total
-    val fraction = if (maxMinor == 0L) 0f else (item.total.minorUnits.toFloat() / maxMinor).coerceIn(0f, 1f)
+    val isAi = tx.categorySource == CategorySource.AI
+    val spoken = tx.date.format(DateTimeFormatter.ofPattern("d MMMM", ro)) + ", ${tx.merchant}, ${tx.amount.format()} lei" +
+            if (isAi) ", categorisită de AI, de verificat" else ""
 
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            Modifier.size(40.dp).background(color.copy(alpha = 0.14f), MaterialTheme.shapes.medium),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(categoryIcon(item.category), contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Text(item.category, style = PungaType.body, modifier = Modifier.weight(1f))
+        Text(
+            tx.date.format(DateTimeFormatter.ofPattern("d MMM", ro)),
+            style = PungaType.bodySm,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.width(48.dp)
+        )
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(tx.merchant, style = PungaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (isAi) {
                 Spacer(Modifier.width(8.dp))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(item.total.format(), style = PungaType.amountMd)
-                    Text(percentText(item.percent), style = PungaType.caption, color = colors.onSurfaceVariant)
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Box(
-                Modifier.fillMaxWidth().height(6.dp)
-                    .clip(RoundedCornerShape(99.dp)).background(colors.surfaceContainerHighest)
-            ) {
-                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(color, RoundedCornerShape(99.dp)))
+                Text(
+                    "AI",
+                    style = PungaType.caption.copy(fontWeight = FontWeight.Bold),
+                    color = colors.onSecondaryContainer,
+                    modifier = Modifier
+                        .background(colors.secondaryContainer, MaterialTheme.shapes.extraSmall)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
             }
         }
+        Text(tx.amount.format(), style = PungaType.amountRow)
     }
 }
-
-// Mesajul de încredere: discret, o dată pe ecran, la final.
 @Composable
 private fun TrustNote() {
     Row(
@@ -446,7 +630,10 @@ private fun TrustNote() {
 }
 
 @Composable
-private fun PungaCard(content: @Composable ColumnScope.() -> Unit) {
+private fun PungaCard(
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -454,6 +641,6 @@ private fun PungaCard(content: @Composable ColumnScope.() -> Unit) {
         colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLowest),
         border = BorderStroke(1.dp, colors.outlineVariant)
     ) {
-        Column(Modifier.padding(16.dp), content = content)
+        Column(Modifier.padding(contentPadding), content = content)
     }
 }

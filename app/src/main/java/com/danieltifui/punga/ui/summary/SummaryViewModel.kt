@@ -2,6 +2,7 @@ package com.danieltifui.punga.ui.summary
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.repository.TransactionRepository
 import com.danieltifui.punga.domain.summary.SpendingSummarizer
 import com.danieltifui.punga.domain.summary.SpendingSummary
@@ -19,7 +20,8 @@ data class SummaryUiState(
     val months: List<YearMonth> = emptyList(),   // sortate de la cea mai nouă la cea mai veche
     val selected: YearMonth? = null,
     val summary: SpendingSummary? = null,
-    val transactionCount: Int = 0
+    val transactionCount: Int = 0,
+    val monthTransactions: List<Transaction> = emptyList()
 )
 
 @HiltViewModel
@@ -36,7 +38,7 @@ class SummaryViewModel @Inject constructor(
             val months = all.map { YearMonth.from(it.date) }.distinct().sortedDescending()
             val selected = requested?.takeIf { it in months } ?: months.firstOrNull()
             val inMonth = all.filter { YearMonth.from(it.date) == selected }
-            SummaryUiState(months, selected, summarizer.summarize(inMonth), inMonth.size)
+            SummaryUiState(months, selected, summarizer.summarize(inMonth), inMonth.size, inMonth)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SummaryUiState())
 
     fun selectMonth(month: YearMonth) {
