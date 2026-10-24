@@ -1,5 +1,6 @@
 package com.danieltifui.punga.ui.home
 
+import android.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -64,6 +65,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.sp
@@ -86,7 +88,8 @@ fun HomeScreen(
     onOpenTransactions: () -> Unit,
     modifier: Modifier = Modifier,
     summaryViewModel: SummaryViewModel = hiltViewModel(),
-    importViewModel: ImportViewModel = hiltViewModel()
+    importViewModel: ImportViewModel = hiltViewModel(),
+    onOpenRules: () -> Unit,
 ) {
     val state by summaryViewModel.state.collectAsStateWithLifecycle()
     val importState by importViewModel.uiState.collectAsStateWithLifecycle()
@@ -175,7 +178,7 @@ fun HomeScreen(
 
             if (summary != null && selected != null && summary.byCategory.isNotEmpty()) {
                 item { DonutCard(summary) }
-                item { CategoriesCard(summary, state.monthTransactions, onSeeAll = onOpenTransactions) }
+                item { CategoriesCard(summary, state.monthTransactions, onSeeAll = onOpenTransactions, onOpenRules = onOpenRules) }
             }
 
             item { TrustNote() }
@@ -412,7 +415,8 @@ private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private fun CategoriesCard(
     summary: SpendingSummary,
     transactions: List<Transaction>,
-    onSeeAll: () -> Unit
+    onSeeAll: () -> Unit,
+    onOpenRules: () -> Unit
 ) {
     val maxMinor = summary.byCategory.maxOfOrNull { it.total.minorUnits } ?: 0L
     // O singură categorie deschisă odată
@@ -425,8 +429,27 @@ private fun CategoriesCard(
     }
 
     PungaCard(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 16.dp)) {
-        Text("Unde s-au dus banii", style = PungaType.titleMd, modifier = Modifier.padding(horizontal = 8.dp))
-        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Unde s-au dus banii", style = PungaType.titleMd)
+            FilledTonalButton(
+                onClick = onOpenRules,
+                modifier = Modifier.height(36.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 8.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            ) {
+                Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Reguli", style = PungaType.label)
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        }
         summary.byCategory.forEach { item ->
             val inCategory = transactions
                 .filter { it.type == TransactionType.EXPENSE && (it.category ?: "Altele") == item.category }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import com.danieltifui.punga.ui.ai.AiScreen
 import com.danieltifui.punga.ui.home.HomeScreen
 import com.danieltifui.punga.ui.navigation.Destination
 import com.danieltifui.punga.ui.navigation.PungaNavigationBar
+import com.danieltifui.punga.ui.rules.RulesScreen
 import com.danieltifui.punga.ui.summary.SummaryScreen
 import com.danieltifui.punga.ui.transactions.TransactionsScreen
 
@@ -37,17 +39,24 @@ class MainActivity : ComponentActivity() {
         setContent {
             PungaTheme {
                 var index by rememberSaveable { mutableIntStateOf(0) }
+                var rulesOpen by rememberSaveable { mutableStateOf(false) }
                 val destination = Destination.entries[index]
 
                 Scaffold(
                     bottomBar = {
-                        PungaNavigationBar(destination) { index = it.ordinal }
+                        PungaNavigationBar(destination) {
+                            index = it.ordinal
+                            rulesOpen = false          // ieșim din Reguli când schimbi tabul
+                        }
                     }
                 ) { innerPadding ->
                     val content = Modifier.padding(innerPadding).statusBarsPadding()
-                    when (destination) {
+                    if (rulesOpen) {
+                        RulesScreen(onBack = { rulesOpen = false }, modifier = content)
+                    } else when (destination) {
                         Destination.Home -> HomeScreen(
                             onOpenTransactions = { index = Destination.Transactions.ordinal },
+                            onOpenRules = { rulesOpen = true },
                             modifier = content
                         )
                         Destination.Transactions -> TransactionsScreen(content)

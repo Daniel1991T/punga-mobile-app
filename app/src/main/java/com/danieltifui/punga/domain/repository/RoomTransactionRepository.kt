@@ -52,6 +52,17 @@ class RoomTransactionRepository @Inject constructor(
         dao.setCategoryForMerchant(merchant, category, CategorySource.AI.name)
     }
 
+    override fun observeUserRules(): Flow<List<CategoryRule>> =
+        userRuleDao.observeAll().map { list -> list.map { CategoryRule(it.keyword, it.category) } }
+
+    override suspend fun addUserRule(keyword: String, category: String) {
+        userRuleDao.upsert(UserRuleEntity(keyword.trim().lowercase(), category))
+    }
+
+    override suspend fun deleteUserRule(keyword: String) {
+        userRuleDao.delete(keyword)
+    }
+
     override suspend fun deleteMonth(month: YearMonth) {
         dao.deleteBetween(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay())
     }

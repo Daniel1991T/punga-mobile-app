@@ -21,3 +21,12 @@ fun transactionsText(n: Int): String {
         else -> "$n tranzacții"
     }
 }
+
+fun rulesText(n: Int): String {
+    val r = n % 100
+    return when {
+        n == 1 -> "1 regulă"
+        r == 0 || r >= 20 -> "$n de reguli"
+        else -> "$n reguli"
+    }
+}

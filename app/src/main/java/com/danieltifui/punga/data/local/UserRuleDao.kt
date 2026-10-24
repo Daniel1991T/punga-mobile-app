@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserRuleDao {
@@ -13,4 +14,11 @@ interface UserRuleDao {
 
     @Query("SELECT * FROM user_rules")
     suspend fun getAll(): List<UserRuleEntity>
+
+    // Pentru ecranul de reguli: lista se actualizează singură
+    @Query("SELECT * FROM user_rules ORDER BY keyword")
+    fun observeAll(): Flow<List<UserRuleEntity>>
+
+    @Query("DELETE FROM user_rules WHERE keyword = :keyword")
+    suspend fun delete(keyword: String)
 }

@@ -22,5 +22,10 @@ interface TransactionRepository {
     // Salvează categoria aleasă de AI, doar pentru tranzacțiile încă necategorizate.
     suspend fun applyAiCategory(merchant: String, category: String)
 
+    fun observeUserRules(): Flow<List<CategoryRule>>
+
+    suspend fun addUserRule(keyword: String, category: String)
+
+    suspend fun deleteUserRule(keyword: String)
     suspend fun deleteMonth(month: YearMonth)
 }
