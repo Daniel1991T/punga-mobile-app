@@ -18,7 +18,8 @@ import javax.inject.Inject
 data class SummaryUiState(
     val months: List<YearMonth> = emptyList(),   // sortate de la cea mai nouă la cea mai veche
     val selected: YearMonth? = null,
-    val summary: SpendingSummary? = null
+    val summary: SpendingSummary? = null,
+    val transactionCount: Int = 0
 )
 
 @HiltViewModel
@@ -35,7 +36,7 @@ class SummaryViewModel @Inject constructor(
             val months = all.map { YearMonth.from(it.date) }.distinct().sortedDescending()
             val selected = requested?.takeIf { it in months } ?: months.firstOrNull()
             val inMonth = all.filter { YearMonth.from(it.date) == selected }
-            SummaryUiState(months, selected, summarizer.summarize(inMonth))
+            SummaryUiState(months, selected, summarizer.summarize(inMonth), inMonth.size)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SummaryUiState())
 
     fun selectMonth(month: YearMonth) {

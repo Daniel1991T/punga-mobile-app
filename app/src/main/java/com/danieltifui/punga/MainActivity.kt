@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TabRow
@@ -13,12 +14,18 @@ import com.danieltifui.punga.ui.importing.ImportScreen
 import com.danieltifui.punga.ui.theme.PungaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import com.danieltifui.punga.ui.ai.AiScreen
+import com.danieltifui.punga.ui.home.HomeScreen
+import com.danieltifui.punga.ui.navigation.Destination
+import com.danieltifui.punga.ui.navigation.PungaNavigationBar
 import com.danieltifui.punga.ui.summary.SummaryScreen
 
 @AndroidEntryPoint
@@ -28,19 +35,25 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             PungaTheme {
-                var tab by rememberSaveable { mutableIntStateOf(0) }
-                Scaffold { innerPadding ->
-                    Column(Modifier.padding(innerPadding)) {
-                        TabRow(selectedTabIndex = tab) {
-                            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Tranzacții") })
-                            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Rezumat") })
-                            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Model AI") })
+                var index by rememberSaveable { mutableIntStateOf(0) }
+                val destination = Destination.entries[index]
+
+                Scaffold(
+                    bottomBar = {
+                        PungaNavigationBar(destination) { index = it.ordinal }
+                    }
+                ) { innerPadding ->
+                    val content = Modifier.padding(innerPadding).statusBarsPadding()
+                    when (destination) {
+                        Destination.Home -> HomeScreen(
+                            onOpenTransactions = { index = Destination.Transactions.ordinal },
+                            modifier = content
+                        )
+                        Destination.Transactions -> ImportScreen(content)
+                        Destination.Comparison -> Box(content.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Comparația vine în curând.")
                         }
-                        when (tab) {
-                            0 -> ImportScreen(Modifier.weight(1f))
-                            1 -> SummaryScreen(Modifier.weight(1f))
-                            else -> AiScreen(Modifier.weight(1f))
-                        }
+                        Destination.Settings -> AiScreen(content)
                     }
                 }
             }
