@@ -17,8 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UploadFile
@@ -66,13 +64,12 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul exact
+import com.danieltifui.punga.ui.components.bleed
 import com.danieltifui.punga.ui.theme.onCatColor
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -407,14 +404,6 @@ private fun DonutCard(summary: SpendingSummary) {
     }
 }
 
-// Lasă un element să iasă cu [amount] în stânga și în dreapta (margin negativ din design)
-private fun Modifier.bleed(amount: Dp): Modifier = layout { measurable, constraints ->
-    val extra = amount.roundToPx() * 2
-    val width = constraints.maxWidth + extra
-    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
-}
-
 private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -504,7 +493,7 @@ private fun CategoryBlock(
     ) {
         // Rândul categoriei (zona de apăsare iese 8dp până la marginea containerului)
         Row(
-            Modifier.bleed(8.dp)
+            Modifier.bleed(16.dp)
                 .clip(MaterialTheme.shapes.medium)
                 .clickable(role = Role.Button, onClickLabel = if (open) "Restrânge" else "Extinde", onClick = onToggle)
                 .semantics(mergeDescendants = true) {

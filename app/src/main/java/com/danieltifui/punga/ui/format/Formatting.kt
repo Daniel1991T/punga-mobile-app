@@ -11,3 +11,13 @@ fun Money.formatSigned(): String =
 
 // Procent cu virgulă: "17,8%"
 fun percentText(percent: Double): String = String.format(ro, "%.1f%%", percent)
+
+// Acord corect în română: 1 tranzacție, 2–19 tranzacții, 20+ de tranzacții
+fun transactionsText(n: Int): String {
+    val r = n % 100
+    return when {
+        n == 1 -> "o tranzacție"
+        r == 0 || r >= 20 -> "$n de tranzacții"
+        else -> "$n tranzacții"
+    }
+}

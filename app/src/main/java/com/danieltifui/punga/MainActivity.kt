@@ -27,6 +27,7 @@ import com.danieltifui.punga.ui.home.HomeScreen
 import com.danieltifui.punga.ui.navigation.Destination
 import com.danieltifui.punga.ui.navigation.PungaNavigationBar
 import com.danieltifui.punga.ui.summary.SummaryScreen
+import com.danieltifui.punga.ui.transactions.TransactionsScreen
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
                             onOpenTransactions = { index = Destination.Transactions.ordinal },
                             modifier = content
                         )
-                        Destination.Transactions -> ImportScreen(content)
+                        Destination.Transactions -> TransactionsScreen(content)
                         Destination.Comparison -> Box(content.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("Comparația vine în curând.")
                         }
