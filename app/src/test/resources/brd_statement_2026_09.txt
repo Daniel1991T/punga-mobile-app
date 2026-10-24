@@ -1,0 +1,418 @@
+Pag. 1 /  8
+Domicilierea contului / Account Domiciliation Extras de cont / Statement
+De la / From 01/09/2026 La / To 30/09/2026
+Documentul este original si valabil fara stampila sau
+semnatura Bancii.
+SWIFT
+Dl NUME PRENUME
+Referinte bancare / Banking references
+Titular / Account holder Dl NUME PRENUME
+IBAN
+Numar cont / Account
+Valuta / Currency RON
+Data oper. Descriere operatiune Debit Credit Data val.
+Trans.Date Transaction description Value date
+Sold initial / Start balance 4.204,63
+01/09/2026 Utilizare POS comerciant strain. 23,99 30/08/2026
+Card/Terminale
+OP 1828203/90916
+Card nr....0191
+Google Play Apps Dublin IRL
+01/09/2026 Utilizare POS comerciant strain. 5,49 30/08/2026
+Card/Terminale
+OP 1828328/90916
+Card nr....0191
+Google Play Apps Dublin IRL
+01/09/2026 Incasare instant 500,00 01/09/2026
+Automat
+OPH1
+PRENUME NUME
+RO00RZBR0000000000000000
+RAIFFEISEN BANK ,Cen. BUCURESTI
+transfer
+03/09/2026 Utilizare POS comerciant strain. 500,00 01/09/2026
+Card/Terminale
+OP 7736425/90916
+Card nr....0191
+Revolut**2812* Dublin IRL
+03/09/2026 Utilizare POS comerciant strain. 9,99 01/09/2026
+Card/Terminale
+OP 7795083/90916
+Card nr....0191
+GOOGLE *YouTube Member g.co/helppay# GBR
+03/09/2026 Utilizare POS comerciant alte BC 190,20 01/09/2026
+Card/Terminale
+OP 7845700/90916
+Card nr....0191
+OMV 1734 Poi Teiului ROM
+04/09/2026 Utilizare POS comerciant alte BC 96,52 02/09/2026
+Card/Terminale
+OP 0984612/90917
+Card nr....0191
+EASYBOX PEPCO NEAM TARGU NEAMT ROM
+BRD-Groupe Societe Generale S.A.Turn BRD - Bdul. Ion CAPITAL SOCIAL IN RON: 696.901.518 lei; R.C.
+Mihalache nr. 1-7, 011171 Bucuresti, Romania J40/608/19.02.1991; RB - PJR - 40 - 007 /18.02.1999; C.U.I./C.I.F.
+Tel:+4021.301.61.00 Fax:+4021.301.66.36 http://www.brd.ro RO361579 ; EUID: ROONRC.J40/608/1991 Atestat CNVM nr.
+255/06.08.2008, inregistrata in Registrul Public al CNVM cu nr.
+PJR01INCR/400008
+Pag. 2 /  8
+Data oper. Descriere operatiune Debit Credit Data val.
+Trans.Date Transaction description Value date
+05/09/2026 Utilizare POS comerciant strain. 30,99 03/09/2026
+Card/Terminale
+OP 3811515/90917
+Card nr....0191
+Google Play Apps Dublin IRL
+05/09/2026 Utilizare POS comerciant strain. 14,99 01/09/2026
+Card/Terminale
+OP 3811630/90917
+Card nr....0191
+Google YouTube Dublin IRL
+06/09/2026 Utilizare POS comerciant strain. 18,99 04/09/2026
+Card/Terminale
+OP 6724524/90917
+Card nr....0191
+Google Play Apps Dublin IRL
+06/09/2026 Utilizare POS comerciant BRD 351,15 05/09/2026
+Card/Terminale
+OP 7590021/90917
+Card nr....0191
+WWW.EON.RO/MYLINE
+07/09/2026 Utilizare POS comerciant alte BC 31,46 05/09/2026
+Card/Terminale
+OP 9147496/90917
+Card nr....0191
+MOBILPAY*VOYO MUNICIPIUL BU ROM
+07/09/2026 Utilizare POS comerciant strain. 30,99 05/09/2026
+Card/Terminale
+OP 9150286/90917
+Card nr....0191
+Google Play Apps Dublin IRL
+07/09/2026 Utilizare POS comerciant alte BC 156,10 05/09/2026
+Card/Terminale
+OP 9219232/90917
+Card nr....0191
+GRENCOM COMPLEX ORIZON FARCASA ROM
+08/09/2026 Utilizare POS comerciant strain. 79,29 05/09/2026
+Card/Terminale
+OP 2076207/90918
+Card nr....0191
+SPYPOINT 888-7797646 CAN Orig: 15.00 EUR Curs:
+5.2860 RON/EUR
+08/09/2026 Transfer credit- Incasare intrab 4.406,00 08/09/2026
+BRD Office
+OPH481
+ANGAJATOR EXEMPLU
+RO00BRDE000000000000001
+CNP/CF: 0000000
+B.R.D. - G.S.G. ,Ag. TG. NEAMT
+SALARII AUGUST 2026
+MULTIX
+BRD-Groupe Societe Generale S.A.Turn BRD - Bdul. Ion CAPITAL SOCIAL IN RON: 696.901.518 lei; R.C.
+Mihalache nr. 1-7, 011171 Bucuresti, Romania J40/608/19.02.1991; RB - PJR - 40 - 007 /18.02.1999; C.U.I./C.I.F.
+Tel:+4021.301.61.00 Fax:+4021.301.66.36 http://www.brd.ro RO361579 ; EUID: ROONRC.J40/608/1991 Atestat CNVM nr.
+255/06.08.2008, inregistrata in Registrul Public al CNVM cu nr.
+PJR01INCR/400008
+Pag. 3 /  8
+Data oper. Descriere operatiune Debit Credit Data val.
+Trans.Date Transaction description Value date
+09/09/2026 Utilizare POS comerciant alte BC 200,05 07/09/2026
+Card/Terminale
+OP 5255254/90918
+Card nr....0191
+OMV 1150 Com Humulesti ROM
+09/09/2026 Utilizare POS comerciant BRD 26,24 08/09/2026
+Card/Terminale
+OP 6239296/90918
+Card nr....0191
+WWW.ORANGE.RO/YOXO
+10/09/2026 Utilizare POS comerciant strain. 18,99 08/09/2026
+Card/Terminale
+OP 8382455/90918
+Card nr....0191
+Google Play Apps Dublin IRL
+10/09/2026 Utilizare POS comerciant strain. 9,99 08/09/2026
+Card/Terminale
+OP 8440896/90918
+Card nr....0191
+GOOGLE *YouTube Member g.co/helppay# GBR
+10/09/2026 Utilizare POS comerciant strain. 29,00 08/09/2026
+Card/Terminale
+OP 8440907/90918
+Card nr....0191
+GOOGLE *YouTubePremium g.co/helppay# GBR
+11/09/2026 Utilizare POS comerciant strain. 149,00 09/09/2026
+Card/Terminale
+OP 1682808/90919
+Card nr....0191
+PDFE.COM* X6BD8L Sant Cugat de ESP
+11/09/2026 Utilizare POS comerciant strain. 12,99 09/09/2026
+Card/Terminale
+OP 1742170/90919
+Card nr....0191
+Google Play Apps Dublin IRL
+11/09/2026 Utilizare POS comerciant strain. 18,99 09/09/2026
+Card/Terminale
+OP 1749624/90919
+Card nr....0191
+Google Play Apps Dublin IRL
+11/09/2026 Utilizare POS comerciant strain. 18,99 09/09/2026
+Card/Terminale
+OP 1749763/90919
+Card nr....0191
+Google Play Apps Dublin IRL
+13/09/2026 Utilizare POS comerciant alte BC 19,00 11/09/2026
+Card/Terminale
+OP 9168313/90919
+Card nr....0191
+JBANCA COM SRL FARCASA ROM
+BRD-Groupe Societe Generale S.A.Turn BRD - Bdul. Ion CAPITAL SOCIAL IN RON: 696.901.518 lei; R.C.
+Mihalache nr. 1-7, 011171 Bucuresti, Romania J40/608/19.02.1991; RB - PJR - 40 - 007 /18.02.1999; C.U.I./C.I.F.
+Tel:+4021.301.61.00 Fax:+4021.301.66.36 http://www.brd.ro RO361579 ; EUID: ROONRC.J40/608/1991 Atestat CNVM nr.
+255/06.08.2008, inregistrata in Registrul Public al CNVM cu nr.
+PJR01INCR/400008
+Pag. 4 /  8
+Data oper. Descriere operatiune Debit Credit Data val.
+Trans.Date Transaction description Value date
+14/09/2026 Utilizare POS comerciant alte BC 170,80 12/09/2026
+Card/Terminale
+OP 1712705/90920
+Card nr....0191
+GRENCOM MARKET ORIZONT FARCASA ROM
+15/09/2026 Utilizare POS comerciant alte BC 34,62 13/09/2026
+Card/Terminale
+OP 4894912/90920
+Card nr....0191
+GRENCOM MARKET ORIZONT FARCASA ROM
+15/09/2026 Utilizare POS comerciant alte BC 15,00 13/09/2026
+Card/Terminale
+OP 4898739/90920
+Card nr....0191
+DEPOZIT BALTATESTI 2 BALTATESTI ROM
+16/09/2026 Utilizare POS comerciant alte BC 18,77 14/09/2026
+Card/Terminale
+OP 8809459/90920
+Card nr....0191
+DUO VIO STEL SRL MAGAZIA ROM
+16/09/2026 Utilizare POS comerciant strain. 252,69 14/09/2026
+Card/Terminale
+OP 8904293/90920
+Card nr....0191
+tbestpdf LasVegas USA Orig: 47.95 EUR Curs: 5.2698
+RON/EUR
+17/09/2026 Utilizare POS comerciant strain. 12,99 15/09/2026
+Card/Terminale
+OP 2310134/90921
+Card nr....0191
+Google Play Apps Dublin IRL
+17/09/2026 Utilizare POS comerciant alte BC 32,06 15/09/2026
+Card/Terminale
+OP 2346504/90921
+Card nr....0191
+SPUVALEX LA DOI PASI P BALTATESTI ROM
+17/09/2026 Utilizare POS comerciant BRD 4,09 17/09/2026
+Card/Terminale
+OP 9215900097
+Card nr....0191
+PROFI 2511 S1
+18/09/2026 Utilizare POS comerciant strain. 68,62 14/09/2026
+Card/Terminale
+OP 5600352/90921
+Card nr....0191
+Battle.net Cork IRL Orig: 12.99 EUR Curs: 5.2825
+RON/EUR
+18/09/2026 Utilizare POS comerciant alte BC 22,96 16/09/2026
+Card/Terminale
+OP 5932184/90921
+BRD-Groupe Societe Generale S.A.Turn BRD - Bdul. Ion CAPITAL SOCIAL IN RON: 696.901.518 lei; R.C.
+Mihalache nr. 1-7, 011171 Bucuresti, Romania J40/608/19.02.1991; RB - PJR - 40 - 007 /18.02.1999; C.U.I./C.I.F.
+Tel:+4021.301.61.00 Fax:+4021.301.66.36 http://www.brd.ro RO361579 ; EUID: ROONRC.J40/608/1991 Atestat CNVM nr.
+255/06.08.2008, inregistrata in Registrul Public al CNVM cu nr.
+PJR01INCR/400008
+Pag. 5 /  8
+Data oper. Descriere operatiune Debit Credit Data val.
+Trans.Date Transaction description Value date
+Card nr....0191
+DUO VIO STEL SRL MAGAZIA ROM
+18/09/2026 Utilizare POS comerciant BRD 59,99 18/09/2026
+Card/Terminale
+OP 9217161010
+Card nr....0191
+DECATHLON PIATRA NEAMT 1
+19/09/2026 Utilizare POS comerciant strain. 52,93 17/09/2026
+Card/Terminale
+OP 9230758/90921
+Card nr....0191
+Revolut**2812* Dublin IRL
+19/09/2026 Utilizare POS comerciant alte BC 238,00 17/09/2026
+Card/Terminale
+OP 9361851/90921
+Card nr....0191
+AVE BISTRO 1 BALTATESTI ROM
+20/09/2026 Utilizare POS comerciant alte BC 16,98 18/09/2026
+Card/Terminale
+OP 2577964/90922
+Card nr....0191
+GABI LUCI LOGISTICS PIATRA NEAMT ROM
+21/09/2026 Utilizare POS comerciant alte BC 979,00 19/09/2026
+Card/Terminale
+OP 5101365/90922
+Card nr....0191
+WWW.MOBILIER.RO BUCURESTI ROM
+21/09/2026 Utilizare POS comerciant alte BC 106,95 19/09/2026
+Card/Terminale
+OP 5203385/90922
+Card nr....0191
+GRENCOM COMPLEX ORIZON FARCASA ROM
+21/09/2026 Utilizare POS comerciant alte BC 350,00 19/09/2026
+Card/Terminale
+OP 5243060/90922
+Card nr....0191
+MUNTESANO CLINIC SRL FRUMOSU ROM
+21/09/2026 Transfer credit- Incasare intrab 2.000,00 21/09/2026
+BRD Office
+OPH459
+ANGAJATOR EXEMPLU
+RO00BRDE000000000000001
+CNP/CF: 0000000
+B.R.D. - G.S.G. ,Ag. TG. NEAMT
+AVANS SEPTEMBRIE 2026
+MULTIX
+22/09/2026 Utilizare POS comerciant strain. 120,00 20/09/2026
+Card/Terminale
+OP 7914312/90922
+BRD-Groupe Societe Generale S.A.Turn BRD - Bdul. Ion CAPITAL SOCIAL IN RON: 696.901.518 lei; R.C.
+Mihalache nr. 1-7, 011171 Bucuresti, Romania J40/608/19.02.1991; RB - PJR - 40 - 007 /18.02.1999; C.U.I./C.I.F.
+Tel:+4021.301.61.00 Fax:+4021.301.66.36 http://www.brd.ro RO361579 ; EUID: ROONRC.J40/608/1991 Atestat CNVM nr.
+255/06.08.2008, inregistrata in Registrul Public al CNVM cu nr.
+PJR01INCR/400008
+Pag. 6 /  8
+Data oper. Descriere operatiune Debit Credit Data val.
+Trans.Date Transaction description Value date
+Card nr....0191
+Revolut**2812* Dublin IRL
+22/09/2026 Utilizare POS comerciant alte BC 173,40 20/09/2026
+Card/Terminale
+OP 7986112/90922
+Card nr....0191
+GRENCOM MARKET ORIZONT FARCASA ROM
+22/09/2026 Utilizare POS comerciant alte BC 200,09 20/09/2026
+Card/Terminale
+OP 8002179/90922
+Card nr....0191
+OMV 1734 Poi Teiului ROM
+22/09/2026 Utilizare POS comerciant alte BC 22,50 20/09/2026
+Card/Terminale
+OP 8059608/90922
+Card nr....0191
+TINERVIS GROUP BUCURESTI ROM
+22/09/2026 Utilizare POS comerciant BRD 189,11 21/09/2026
+Card/Terminale
+OP 8879410/90922
+Card nr....0191
+PAYU.RO (3)
+24/09/2026 Utilizare POS comerciant alte BC 11,27 22/09/2026
+Card/Terminale
+OP 4387845/90923
+Card nr....0191
+DUO VIO STEL SRL MAGAZIA ROM
+25/09/2026 Utilizare POS comerciant BRD 1,75 24/09/2026
+Card/Terminale
+OP 8211201/90923
+Card nr....0191
+WWW.EON.RO/MYLINE
+26/09/2026 Utilizare POS comerciant alte BC 102,85 24/09/2026
+Card/Terminale
+OP 0560318/90924
+Card nr....0191
+DIGI ROMANIA SA BUCURESTI ROM
+27/09/2026 Utilizare POS comerciant strain. 14,99 25/09/2026
+Card/Terminale
+OP 3546536/90924
+Card nr....0191
+GOOGLE *YouTube Member g.co/helppay# GBR
+27/09/2026 Utilizare POS comerciant strain. 9,99 23/09/2026
+Card/Terminale
+OP 3552337/90924
+Card nr....0191
+Google G1SK002M Dublin IRL
+BRD-Groupe Societe Generale S.A.Turn BRD - Bdul. Ion CAPITAL SOCIAL IN RON: 696.901.518 lei; R.C.
+Mihalache nr. 1-7, 011171 Bucuresti, Romania J40/608/19.02.1991; RB - PJR - 40 - 007 /18.02.1999; C.U.I./C.I.F.
+Tel:+4021.301.61.00 Fax:+4021.301.66.36 http://www.brd.ro RO361579 ; EUID: ROONRC.J40/608/1991 Atestat CNVM nr.
+255/06.08.2008, inregistrata in Registrul Public al CNVM cu nr.
+PJR01INCR/400008
+Pag. 7 /  8
+Data oper. Descriere operatiune Debit Credit Data val.
+Trans.Date Transaction description Value date
+27/09/2026 Utilizare POS comerciant alte BC 30,90 25/09/2026
+Card/Terminale
+OP 3608410/90924
+Card nr....0191
+SPUVALEX LA DOI PASI P BALTATESTI ROM
+27/09/2026 Utilizare POS comerciant alte BC 18,47 25/09/2026
+Card/Terminale
+OP 3631203/90924
+Card nr....0191
+DUO VIO STEL SRL MAGAZIA ROM
+28/09/2026 Utilizare POS comerciant alte BC 26,00 26/09/2026
+Card/Terminale
+OP 6019576/90924
+Card nr....0191
+JBANCA COM SRL FARCASA ROM
+28/09/2026 Comis de administrarea contului 15,00 28/09/2026
+Automat
+NC 2609280653280055
+Dl NUME PRENUME
+Comision gestiun
+30/09/2026 Utilizare POS comerciant strain. 30,10 28/09/2026
+Card/Terminale
+OP 1598305/90925
+Card nr....0191
+BOLT.EUO2609281326 TALLINN EST
+30/09/2026 Utilizare POS comerciant strain. 9,99 28/09/2026
+Card/Terminale
+OP 1622528/90925
+Card nr....0191
+GOOGLE *YouTube Member g.co/helppay# GBR
+30/09/2026 Utilizare POS comerciant alte BC 16,98 28/09/2026
+Card/Terminale
+OP 1752579/90925
+Card nr....0191
+GABI LUCI LOGISTICS PIATRA NEAMT ROM
+30/09/2026 Utilizare POS comerciant alte BC 14,50 28/09/2026
+Card/Terminale
+OP 1762490/90925
+Card nr....0191
+PayU*bolt.eu/RO ROMANIA ROM
+Total debit / Total credit 5.487,73 6.906,00
+Sold final / End balance 5.622,90
+BRD-Groupe Societe Generale S.A.Turn BRD - Bdul. Ion CAPITAL SOCIAL IN RON: 696.901.518 lei; R.C.
+Mihalache nr. 1-7, 011171 Bucuresti, Romania J40/608/19.02.1991; RB - PJR - 40 - 007 /18.02.1999; C.U.I./C.I.F.
+Tel:+4021.301.61.00 Fax:+4021.301.66.36 http://www.brd.ro RO361579 ; EUID: ROONRC.J40/608/1991 Atestat CNVM nr.
+255/06.08.2008, inregistrata in Registrul Public al CNVM cu nr.
+PJR01INCR/400008
+Pag. 8 /  8
+CIFRE CHEIE / KEY FIGURES valabile la data generarii:30/09/2026
+Fonduri proprii / Own Funds 5.622,90 RON
+Limita de credit / Overdraft 3.000,00 RON
+Dobanda limita de credit (procent) / Interest on Overdraft 10,56
+Credit neutilizat / available overdraft 3.000,00 RON
+Descoperit neutorizat de cont / Overlimit 0,00 RON
+Nr. Zile descoperit neautorizat de cont / Days of overlimit 0
+Dob/ Aferenta descoperit neautorizat (procent) / Interest on overlimit 0,00
+Total disponibil / Available balance 8.017,56 RON
+Total sume datorate / Total amount 0,00 RON
+Total sume blocate / Total amount 605,34 RON
+CONTURI DETINUTE DE CLIENT PENTRU CARE S-A CALCULAT COMISION GESTIUNE CONT CURENT
+    â¢  In conformitate cu prevederile Legii nr. 311/2015, Banca confirma incadrarea depozitului dvs. in categoria depozitelor eligibile. Pentru
+mai multe informatii va rugam sa consultati Formularul pentru informatiile oferite deponentilor, pus la dispozitia dvs. de catre Banca.
+Informatii complete privind categoriile de deponenti si depozitele eligibile pot fi consultate si pe site-urile www.brd.ro si www.fgdb.ro.
+Evita cozile si protejeaza natura! Poti genera online extrasul de cont direct din internet si mobile banking YOU BRD. Poti solicita primirea
+pe e-mail a extrasului de cont curent/economii sau card de credit pe maximum 12 luni fata de data solicitarii tale, prin apelarea serviciului
+MyBRD Contact. Vezi detalii referitoare la comisioane in Ghidul de tarife si comisioane pentru persoane fizice de pe www.brd.ro.
+    â¢
+BRD-Groupe Societe Generale S.A.Turn BRD - Bdul. Ion CAPITAL SOCIAL IN RON: 696.901.518 lei; R.C.
+Mihalache nr. 1-7, 011171 Bucuresti, Romania J40/608/19.02.1991; RB - PJR - 40 - 007 /18.02.1999; C.U.I./C.I.F.
+Tel:+4021.301.61.00 Fax:+4021.301.66.36 http://www.brd.ro RO361579 ; EUID: ROONRC.J40/608/1991 Atestat CNVM nr.
+255/06.08.2008, inregistrata in Registrul Public al CNVM cu nr.
+PJR01INCR/400008
