@@ -69,20 +69,24 @@ object SubscriptionDetector {
         // Plata recurentă apare cel mult de două ori pe lună, în cel puțin două luni
         if (clusterMonths < 2 || cluster.size > clusterMonths * 2) return null
 
-        val last = cluster.maxByOrNull { it.date } ?: return null
+        // Suma obișnuită: mediana grupului
+        val usualAmount = cluster.map { it.amount.minorUnits }.sorted()[cluster.size / 2]
+
+        // Ultima plată apropiată de suma obișnuită (±40%): prinde și facturile care cresc încet
+        val last = sorted
+            .filter { it.amount.minorUnits in (usualAmount * 0.6).toLong()..(usualAmount * 1.6).toLong() }
+            .maxByOrNull { it.date } ?: return null
         if (ChronoUnit.DAYS.between(last.date, lastDataDate) > ACTIVE_DAYS) return null
 
-        val usual = cluster.map { it.amount.minorUnits }.sorted()[cluster.size / 2]
         return Subscription(
             name = key.split(" ").joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } },
             category = last.category,
             amount = last.amount,
-            usualAmount = Money(usual),
+            usualAmount = Money(usualAmount),
             lastDate = last.date,
-            higherThanUsual = last.amount.minorUnits > usual * RAISE
+            higherThanUsual = last.amount.minorUnits > usualAmount * RAISE
         )
     }
-
     private fun monthsOf(list: List<Transaction>): Int =
         list.map { YearMonth.from(it.date) }.distinct().size
 
