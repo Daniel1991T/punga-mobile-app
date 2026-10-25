@@ -30,3 +30,8 @@ fun rulesText(n: Int): String {
         else -> "$n reguli"
     }
 }
+
+// 3,4 GB / 120 MB, cu virgulă
+fun sizeText(bytes: Long): String =
+    if (bytes >= 1_000_000_000L) String.format(ro, "%.1f GB", bytes / 1e9)
+    else String.format(ro, "%d MB", bytes / 1_000_000L)

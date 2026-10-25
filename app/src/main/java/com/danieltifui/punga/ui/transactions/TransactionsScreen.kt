@@ -67,6 +67,8 @@ private fun YearMonth.label(): String =
 @Composable
 fun TransactionsScreen(
     modifier: Modifier = Modifier,
+    initialCategory: String? = null,
+    onInitialCategoryConsumed: () -> Unit = {},
     summaryViewModel: SummaryViewModel = hiltViewModel(),
     viewModel: TransactionsViewModel = hiltViewModel()
 ) {
@@ -77,10 +79,21 @@ fun TransactionsScreen(
 
     var query by rememberSaveable { mutableStateOf("") }
     var typeFilter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
     var aiOnly by rememberSaveable { mutableStateOf(false) }
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showMonths by remember { mutableStateOf(false) }
+    var category by rememberSaveable { mutableStateOf(initialCategory) }
+
+    // Venim din „Vezi toate”: filtrul pe categorie e deja pus, restul se curăță
+    LaunchedEffect(initialCategory) {
+        if (initialCategory != null) {
+            category = initialCategory
+            typeFilter = TypeFilter.ALL
+            aiOnly = false
+            query = ""
+            onInitialCategoryConsumed()
+        }
+    }
 
     fun categoryOf(tx: Transaction) = tx.category ?: if (tx.type == TransactionType.INCOME) "Venit" else "Altele"
 

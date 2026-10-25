@@ -105,5 +105,6 @@ class BrdStatementParserTest {
         assertFalse(isIncomeDescription("Transfer credit-Plata intrab.ABB"))
         assertFalse(isIncomeDescription("Plata instant"))
         assertFalse(isIncomeDescription("Utilizare POS comerciant strain."))
+        assertTrue(isIncomeDescription("Transfer credit - Retur fonduri"))
     }
 }

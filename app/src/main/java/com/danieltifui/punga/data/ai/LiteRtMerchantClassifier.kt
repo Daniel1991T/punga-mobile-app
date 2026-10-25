@@ -1,6 +1,7 @@
 package com.danieltifui.punga.data.ai
 
 import android.content.Context
+import com.danieltifui.punga.data.settings.SettingsStore
 import com.danieltifui.punga.domain.categorization.CategoryAnswerParser
 import com.danieltifui.punga.domain.categorization.MerchantClassifier
 import com.google.ai.edge.litertlm.Backend
@@ -16,7 +17,8 @@ import javax.inject.Inject
 
 class LiteRtMerchantClassifier @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val modelStore: ModelStore
+    private val modelStore: ModelStore,
+    private val settings: SettingsStore
 ) : MerchantClassifier {
 
     override suspend fun classify(
@@ -25,7 +27,7 @@ class LiteRtMerchantClassifier @Inject constructor(
     ): Map<String, String?> = withContext(Dispatchers.IO) {
         val config = EngineConfig(
             modelPath = modelStore.modelFile.absolutePath,
-            backend = Backend.GPU(),
+            backend = if (settings.gpuEnabled.value) Backend.GPU() else Backend.CPU(),
             cacheDir = context.cacheDir.path   // accelerează încărcările următoare
         )
         val result = LinkedHashMap<String, String?>()

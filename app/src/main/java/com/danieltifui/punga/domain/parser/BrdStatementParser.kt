@@ -58,10 +58,19 @@ class BrdStatementParser : StatementParser {
             date = LocalDate.parse(dateText, DATE_FORMAT),
             type = if (isIncome) TransactionType.INCOME else TransactionType.EXPENSE,
             amount = Money.parseRomanian(amountText),
-            merchant = extractMerchant(block.details, fallback = description),
+            merchant = cashWithdrawalMerchant(description, extractMerchant(block.details, fallback = description)),
             operationId = block.details.firstOrNull { OPERATION_ID.matches(it) }
         )
     }
+
+    // La retragerile de la bancomat, comerciantul extras e doar adresa bancomatului.
+// Punem în față „Retragere numerar”, ca regula implicită să le recunoască oriunde.
+    private fun cashWithdrawalMerchant(description: String, merchant: String): String =
+        when {
+            !description.startsWith("Retrageri de numerar") -> merchant
+            merchant == description -> "Retragere numerar"
+            else -> "Retragere numerar · $merchant"
+        }
 
     // La plățile cu cardul, comerciantul e pe liniile de după "Card nr...."
     private fun extractMerchant(details: List<String>, fallback: String): String {
@@ -100,8 +109,9 @@ class BrdStatementParser : StatementParser {
 
 // Venit: descrierea începe cu "Incasare", sau e un "Transfer credit" care conține "Incasare".
 // "Transfer credit-Plata intrab." este o plată trimisă, deci cheltuială.
+// Venit: „Incasare…” sau un transfer credit de tip încasare / retur. „Transfer credit-Plata…” e cheltuială.
 internal fun isIncomeDescription(description: String): Boolean {
     val d = description.trim()
     return d.startsWith("Incasare") ||
-            (d.startsWith("Transfer credit") && d.contains("Incasare"))
+            (d.startsWith("Transfer credit") && (d.contains("Incasare") || d.contains("Retur")))
 }

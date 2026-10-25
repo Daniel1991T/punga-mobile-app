@@ -26,4 +26,8 @@ class ModelStore @Inject constructor(
         input.use { source -> tmp.outputStream().use { source.copyTo(it) } }
         if (!tmp.renameTo(modelFile)) error("Nu am putut salva modelul")
     }
+
+    fun sizeBytes(): Long = if (isInstalled()) modelFile.length() else 0L
+
+    fun delete(): Boolean = modelFile.delete()
 }

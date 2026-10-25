@@ -8,7 +8,9 @@ import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Chair
 import androidx.compose.material.icons.rounded.Checkroom
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.LocalAtm
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocalPharmacy
 import androidx.compose.material.icons.rounded.LocalTaxi
@@ -42,5 +44,8 @@ fun categoryIcon(category: String): ImageVector = when (category) {
     "Supermarket" -> Icons.Rounded.ShoppingCart
     "Farmacie" -> Icons.Rounded.LocalPharmacy
     "Cărți și cultură" -> Icons.AutoMirrored.Rounded.MenuBook
+    "Cheltuieli mașină" -> Icons.Rounded.DirectionsCar
+    "Extragere numerar" -> Icons.Rounded.LocalAtm
+    "Transferuri" -> Icons.Rounded.SwapHoriz
     else -> Icons.Rounded.Category
 }

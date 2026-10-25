@@ -85,7 +85,7 @@ private fun YearMonth.monthName(): String =
 
 @Composable
 fun HomeScreen(
-    onOpenTransactions: () -> Unit,
+    onOpenTransactions: (String?) -> Unit,
     modifier: Modifier = Modifier,
     summaryViewModel: SummaryViewModel = hiltViewModel(),
     importViewModel: ImportViewModel = hiltViewModel(),
@@ -118,7 +118,7 @@ fun HomeScreen(
                 style = PungaType.titleLg.copy(fontFamily = Manrope, fontWeight = FontWeight(800)),
                 color = colors.primary
             )
-            IconButton(onClick = onOpenTransactions) {
+            IconButton(onClick = { onOpenTransactions(null) }) {
                 Icon(Icons.Rounded.Search, contentDescription = "Caută în tranzacții")
             }
         }
@@ -415,7 +415,7 @@ private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private fun CategoriesCard(
     summary: SpendingSummary,
     transactions: List<Transaction>,
-    onSeeAll: () -> Unit,
+    onSeeAll: (String) -> Unit,
     onOpenRules: () -> Unit
 ) {
     val maxMinor = summary.byCategory.maxOfOrNull { it.total.minorUnits } ?: 0L
@@ -461,7 +461,7 @@ private fun CategoriesCard(
                 open = expanded == item.category,
                 animate = animate,
                 onToggle = { expanded = if (expanded == item.category) null else item.category },
-                onSeeAll = onSeeAll
+                onSeeAll = { onSeeAll(item.category) }
             )
         }
     }
@@ -476,7 +476,7 @@ private fun CategoryBlock(
     open: Boolean,
     animate: Boolean,
     onToggle: () -> Unit,
-    onSeeAll: () -> Unit
+    onSeeAll: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val color = categoryColor(item.category)
@@ -574,7 +574,7 @@ private fun CategoryBlock(
                     Box(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .clip(MaterialTheme.shapes.small)
-                            .clickable(role = Role.Button, onClick = onSeeAll),
+                            .clickable(role = Role.Button, onClick = { onSeeAll(item.category) }),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Text(

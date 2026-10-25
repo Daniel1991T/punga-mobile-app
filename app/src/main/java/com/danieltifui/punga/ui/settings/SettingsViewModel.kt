@@ -1,0 +1,65 @@
+package com.danieltifui.punga.ui.settings
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.danieltifui.punga.data.export.TransactionCsv
+import com.danieltifui.punga.data.local.PungaDatabase
+import com.danieltifui.punga.data.settings.SettingsStore
+import com.danieltifui.punga.data.settings.ThemeMode
+import com.danieltifui.punga.domain.repository.TransactionRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val settings: SettingsStore,
+    private val repository: TransactionRepository,
+    private val database: PungaDatabase
+) : ViewModel() {
+
+    val themeMode: StateFlow<ThemeMode> = settings.themeMode
+    val gpuEnabled: StateFlow<Boolean> = settings.gpuEnabled
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun setTheme(mode: ThemeMode) = settings.setThemeMode(mode)
+    fun setGpu(enabled: Boolean) = settings.setGpuEnabled(enabled)
+
+    fun exportCsv(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val items = repository.observeTransactions().first()
+                withContext(Dispatchers.IO) {
+                    val out = context.contentResolver.openOutputStream(uri) ?: error("Nu pot scrie fișierul")
+                    out.use { it.write(TransactionCsv.build(items).toByteArray(Charsets.UTF_8)) }
+                }
+                _message.value = "Am exportat ${items.size} tranzacții."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _message.value = "Exportul a eșuat: ${e.message}"
+            }
+        }
+    }
+
+    // Șterge tranzacțiile și regulile tale. Modelul AI rămâne.
+    fun deleteAllData() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { database.clearAllTables() }
+            _message.value = "Datele au fost șterse."
+        }
+    }
+}

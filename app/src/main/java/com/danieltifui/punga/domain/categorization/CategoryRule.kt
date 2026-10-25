@@ -33,12 +33,26 @@ object DefaultCategoryRules {
         CategoryRule("battle.net", "Abonamente și servicii digitale"),
         CategoryRule("jbanca", "Abonamente și servicii digitale"),
         CategoryRule("pdfe.com", "Abonamente și servicii digitale"),
-        CategoryRule("tbestpdf", "Abonamente și servicii digitale")
+        CategoryRule("tbestpdf", "Abonamente și servicii digitale"),
+        CategoryRule("lukoil", "Combustibil"),
+    CategoryRule("rompetrol", "Combustibil"),
+    CategoryRule("petrom", "Combustibil"),
+    CategoryRule("carwash", "Cheltuieli mașină"),
+    CategoryRule("car wash", "Cheltuieli mașină"),
+    CategoryRule("vulcaniz", "Cheltuieli mașină"),
+    CategoryRule("service auto", "Cheltuieli mașină"),
+    CategoryRule("piese auto", "Cheltuieli mașină"),
+    CategoryRule("rovinieta", "Cheltuieli mașină"),
+    CategoryRule("cnair", "Cheltuieli mașină"),
+    CategoryRule("retragere numerar", "Extragere numerar"),
+        CategoryRule("plata instant", "Transferuri"),
+        CategoryRule("plata intrab", "Transferuri")
     )
+
     // Categoriile oferite la corecție: cele din reguli + "Altele".
     // Categoriile oferite la corecție manuală: cele din reguli + câteva generale + "Altele".
     val categories: List<String> =
-        (all.map { it.category } + listOf("Supermarket", "Farmacie", "Cărți și cultură"))
+        (all.map { it.category } + listOf("Supermarket", "Farmacie", "Cărți și cultură", "Cheltuieli mașină", "Extragere numerar", "Transferuri"))
             .distinct() + "Altele"
 
     // Categoriile oferite modelului AI. Doar categorii generale: fără cele legate de un singur

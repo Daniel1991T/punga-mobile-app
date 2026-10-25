@@ -20,7 +20,8 @@ data class AiUiState(
     val modelInstalled: Boolean = false,
     val isBusy: Boolean = false,
     val message: String? = null,
-    val testLines: List<String> = emptyList()
+    val testLines: List<String> = emptyList(),
+    val modelSizeBytes: Long = 0
 )
 
 @HiltViewModel
@@ -30,7 +31,7 @@ class AiViewModel @Inject constructor(
     private val categorizeWithAi: CategorizeWithAi
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(AiUiState(modelInstalled = modelStore.isInstalled()))
+    private val _state = MutableStateFlow(AiUiState(modelInstalled = modelStore.isInstalled(), modelSizeBytes = modelStore.sizeBytes()))
     val state: StateFlow<AiUiState> = _state.asStateFlow()
 
     fun installModel(uri: Uri) {
@@ -38,7 +39,7 @@ class AiViewModel @Inject constructor(
             _state.update { it.copy(isBusy = true, message = "Copiez modelul… poate dura câteva minute.") }
             try {
                 modelStore.install(uri)
-                _state.update { it.copy(isBusy = false, modelInstalled = true, message = "Model instalat.") }
+                _state.update { it.copy(isBusy = false, modelInstalled = true, modelSizeBytes = modelStore.sizeBytes(), message = "Model instalat.") }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -100,6 +101,13 @@ class AiViewModel @Inject constructor(
             } catch (e: Throwable) {
                 _state.update { it.copy(isBusy = false, message = "Eroare: ${e.javaClass.simpleName}: ${e.message}") }
             }
+        }
+    }
+
+    fun deleteModel() {
+        modelStore.delete()
+        _state.update {
+            it.copy(modelInstalled = false, modelSizeBytes = 0L, message = "Modelul a fost șters.", testLines = emptyList())
         }
     }
 }
