@@ -27,6 +27,7 @@ import com.danieltifui.punga.ui.navigation.Destination
 import com.danieltifui.punga.ui.navigation.PungaNavigationBar
 import com.danieltifui.punga.ui.rules.RulesScreen
 import com.danieltifui.punga.ui.settings.SettingsScreen
+import com.danieltifui.punga.ui.subscriptions.SubscriptionsScreen
 import com.danieltifui.punga.ui.theme.PungaTheme
 import com.danieltifui.punga.ui.transactions.TransactionsScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -58,6 +59,8 @@ class MainActivity : ComponentActivity() {
                 var index by rememberSaveable { mutableIntStateOf(0) }
                 var rulesOpen by rememberSaveable { mutableStateOf(false) }
                 var importOpen by rememberSaveable { mutableStateOf(false) }
+                var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
+
                 // Categoria aleasă în Acasă cu „Vezi toate”, până o preia ecranul Tranzacții
                 var pendingCategory by rememberSaveable { mutableStateOf<String?>(null) }
                 // „Verifică tranzacțiile” după import: deschide Tranzacții pe „De verificat”
@@ -67,7 +70,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     bottomBar = {
                         // Ecranul de import e pe tot ecranul, ca în design
-                        if (!importOpen) {
+                        if (!importOpen && !subscriptionsOpen) {
                             PungaNavigationBar(destination) {
                                 index = it.ordinal
                                 rulesOpen = false          // ieșim din Reguli când schimbi tabul
@@ -91,11 +94,14 @@ class MainActivity : ComponentActivity() {
                                     index = Destination.Transactions.ordinal
                                 }
                             )
+                        } else if (subscriptionsOpen) {
+                            SubscriptionsScreen(onBack = { subscriptionsOpen = false })
                         } else if (rulesOpen) {
                             RulesScreen(onBack = { rulesOpen = false })
                         } else when (destination) {
                             Destination.Home -> HomeScreen(
                                 onOpenImport = { importOpen = true },
+                                onOpenSubscriptions = { subscriptionsOpen = true },
                                 onOpenTransactions = { category ->
                                     pendingCategory = category
                                     index = Destination.Transactions.ordinal

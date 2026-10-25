@@ -22,6 +22,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
@@ -60,6 +61,8 @@ import com.danieltifui.punga.ui.components.bleed
 import com.danieltifui.punga.ui.components.categoryIcon
 import com.danieltifui.punga.ui.format.formatSigned
 import com.danieltifui.punga.ui.format.percentText
+import com.danieltifui.punga.ui.subscriptions.SubscriptionsUiState
+import com.danieltifui.punga.ui.subscriptions.SubscriptionsViewModel
 import com.danieltifui.punga.ui.summary.SummaryViewModel
 import com.danieltifui.punga.ui.theme.LocalPunga
 import com.danieltifui.punga.ui.theme.Manrope
@@ -87,8 +90,11 @@ fun HomeScreen(
     summaryViewModel: SummaryViewModel = hiltViewModel(),
     onOpenImport: () -> Unit,
     onOpenRules: () -> Unit,
+    onOpenSubscriptions: () -> Unit,
+    subscriptionsViewModel: SubscriptionsViewModel = hiltViewModel(),
 ) {
     val state by summaryViewModel.state.collectAsStateWithLifecycle()
+    val subscriptions by subscriptionsViewModel.state.collectAsStateWithLifecycle()
 
     var confirmDelete by remember { mutableStateOf(false) }
     var showMonthList by remember { mutableStateOf(false) }
@@ -175,6 +181,10 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+
+            if (subscriptions.items.isNotEmpty()) {
+                item { SubscriptionsEntry(subscriptions, onOpenSubscriptions) }
             }
 
             item { TrustNote() }
@@ -663,5 +673,40 @@ private fun PungaCard(
         border = BorderStroke(1.dp, colors.outlineVariant)
     ) {
         Column(Modifier.padding(contentPadding), content = content)
+    }
+}
+
+@Composable
+private fun SubscriptionsEntry(state: SubscriptionsUiState, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val count = state.items.size
+    val flagged = state.items.count { it.higherThanUsual }
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLowest),
+        border = BorderStroke(1.dp, colors.outlineVariant)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier.size(40.dp).background(colors.surfaceContainerHighest, MaterialTheme.shapes.medium),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Rounded.Autorenew, null, tint = colors.primary, modifier = Modifier.size(22.dp)) }
+            Column(Modifier.weight(1f)) {
+                Text("Abonamente detectate", style = PungaType.body.copy(fontWeight = FontWeight.Bold))
+                Text(
+                    (if (count == 1) "o plată recurentă" else "$count plăți recurente") +
+                            " · ${state.monthlyTotal.format()} lei pe lună" +
+                            if (flagged > 0) " · $flagged de verificat" else "",
+                    style = PungaType.bodySm, color = colors.onSurfaceVariant
+                )
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant)
+        }
     }
 }
