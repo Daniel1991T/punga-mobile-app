@@ -1,175 +1,581 @@
 package com.danieltifui.punga.ui.importing
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.FindInPage
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.danieltifui.punga.domain.categorization.DefaultCategoryRules
-import com.danieltifui.punga.domain.model.CategorySource
+import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul exact
 import com.danieltifui.punga.domain.model.Transaction
-import com.danieltifui.punga.domain.model.TransactionType
+import com.danieltifui.punga.ui.components.AiBadge
+import com.danieltifui.punga.ui.format.formatSigned
+import com.danieltifui.punga.ui.format.sizeText
+import com.danieltifui.punga.ui.format.transactionsText
+import com.danieltifui.punga.ui.summary.SummaryViewModel
+import com.danieltifui.punga.ui.theme.PungaType
+import com.danieltifui.punga.ui.transactions.TransactionsViewModel
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private val dateFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+private val ro: Locale = Locale.forLanguageTag("ro-RO")
+
+private fun YearMonth.label(): String =
+    format(DateTimeFormatter.ofPattern("LLLL yyyy", ro)).replaceFirstChar { it.uppercase() }
+
+private fun YearMonth.monthName(): String =
+    format(DateTimeFormatter.ofPattern("LLLL", ro))
+
+private fun merchantsText(n: Int): String = if (n == 1) "un comerciant nou" else "$n comercianți noi"
 
 @Composable
 fun ImportScreen(
+    onClose: () -> Unit,
+    onShowMonth: () -> Unit,
+    onReview: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ImportViewModel = hiltViewModel()
+    viewModel: ImportViewModel = hiltViewModel(),
+    summaryViewModel: SummaryViewModel = hiltViewModel(),
+    transactionsViewModel: TransactionsViewModel = hiltViewModel()
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var selected by remember { mutableStateOf<Transaction?>(null) }
+    val flow by viewModel.flow.collectAsStateWithLifecycle()
+    val all by transactionsViewModel.all.collectAsStateWithLifecycle()
+    var showSupported by remember { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.importPdf(uri) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importPdf(uri)
+    }
+    val pickPdf = { picker.launch(arrayOf("application/pdf")) }
 
-    Column(modifier = modifier.padding(16.dp)) {
-        Button(
-            onClick = { picker.launch(arrayOf("application/pdf")) },
-            enabled = !state.isLoading
-        ) { Text("Importă extras") }
+    val running = flow is ImportFlow.Running
+    val close = { viewModel.reset(); onClose() }
+    BackHandler(enabled = !running) { close() }
 
-        Spacer(Modifier.height(12.dp))
-
-        if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (state.aiRunning) {
-            Text("Categorizez cu AI… poate dura jumătate de minut.")
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-
-        state.errorMessage?.let {
-            Text(it, color = MaterialTheme.colorScheme.error)
-        }
-
-        state.lastImport?.let { r ->
-            Text("Importate ${r.newCount} tranzacții noi din ${r.totalCount}.")
-            Text(
-                if (r.totalsMatch) "Totalul se potrivește cu extrasul"
-                else "Atenție: totalul nu se potrivește cu extrasul",
-                color = if (r.totalsMatch) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.error
-            )
-            r.aiCategorized?.let { n ->
-                if (n > 0) Text("AI a categorizat $n comercianți noi. Verifică-i și corectează dacă e cazul.")
+    Column(modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = close, enabled = !running) {
+                Icon(Icons.Rounded.Close, contentDescription = "Închide")
             }
+            Text(
+                if (flow is ImportFlow.Done) "Import finalizat" else "Importă extras",
+                style = PungaType.titleLg
+            )
         }
 
-        Spacer(Modifier.height(8.dp))
-        Text("${state.transactions.size} tranzacții în bază", style = MaterialTheme.typography.labelLarge)
-
-        LazyColumn {
-            items(state.transactions, key = { it.id }) { tx ->
-                TransactionRow(tx, onClick = { selected = tx })
-                HorizontalDivider()
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            when (val f = flow) {
+                ImportFlow.Idle -> ChooseContent(all, pickPdf)
+                is ImportFlow.Running -> RunningContent(f)
+                is ImportFlow.Done -> DoneContent(
+                    f, all,
+                    onShow = {
+                        f.result.month?.let(summaryViewModel::selectMonth)
+                        viewModel.reset()
+                        onShowMonth()
+                    },
+                    onReview = {
+                        f.result.month?.let(summaryViewModel::selectMonth)
+                        viewModel.reset()
+                        onReview()
+                    }
+                )
+                is ImportFlow.Failed -> FailedContent(f, pickPdf, onSupported = { showSupported = true })
             }
         }
     }
-    selected?.let { tx ->
-        val key = tx.merchant.trim().lowercase()
-        CategorySheet(
-            tx = tx,
-            sameMerchantCount = state.transactions.count { it.merchant.trim().lowercase() == key },
-            onSelect = { category, applyToAll ->
-                viewModel.changeCategory(tx.id, category, applyToAll)
-                selected = null
+
+    if (showSupported) {
+        AlertDialog(
+            onDismissRequest = { showSupported = false },
+            title = { Text("Ce extrase sunt acceptate?") },
+            text = {
+                Text("Acum aplicația citește extrasele de cont BRD, în format PDF, descărcate din aplicația băncii. Trebuie să aibă text care poate fi selectat, nu să fie poze sau scanări.")
             },
-            onDismiss = { selected = null }
+            confirmButton = { TextButton(onClick = { showSupported = false }) { Text("Închide") } }
         )
     }
 }
 
+// ---------- 2a · Alegere ----------
+
 @Composable
-private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
-    val sign = if (tx.type == TransactionType.INCOME) "+" else "-"
+private fun ChooseContent(all: List<Transaction>, onPick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val months = remember(all) {
+        all.groupBy { YearMonth.from(it.date) }.entries.sortedByDescending { it.key }.take(5)
+    }
+
+    ImportCard(
+        contentPadding = PaddingValues(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        IconCircle(Icons.Rounded.PictureAsPdf, colors.primaryContainer, colors.onPrimaryContainer)
+        Spacer(Modifier.height(16.dp))
+        Text("Alege extrasul de cont", style = PungaType.titleMd)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "PDF-ul lunar descărcat din aplicația băncii. Acum funcționează cu extrasele BRD.",
+            style = PungaType.bodySm, color = colors.onSurfaceVariant, textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(20.dp))
+        AccentButton("Alege fișier PDF", Icons.Rounded.FolderOpen, onPick)
+    }
+
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().background(colors.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(Icons.Rounded.Lock, null, tint = colors.primary, modifier = Modifier.size(22.dp))
+        Text(
+            "Extrasul e citit și categorisit pe telefon, de un model local. Nu trimitem nimic pe internet.",
+            style = PungaType.bodySm
+        )
+    }
+
+    if (months.isNotEmpty()) {
+        Text("Importate recent", style = PungaType.label, color = colors.onSurfaceVariant)
+        ImportCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            months.forEachIndexed { index, (month, list) ->
+                if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "${month.label()}, ${transactionsText(list.size)}, importat"
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Rounded.Description, null, tint = colors.onSurfaceVariant)
+                    Column(Modifier.weight(1f)) {
+                        Text(month.label(), style = PungaType.body.copy(fontWeight = FontWeight.Bold))
+                        Text(transactionsText(list.size), style = PungaType.bodySm, color = colors.onSurfaceVariant)
+                    }
+                    Icon(Icons.Rounded.CheckCircle, null, tint = colors.tertiary, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+// ---------- 2b · Progres ----------
+
+private enum class StepState { Done, Active, Pending }
+
+private fun stepState(number: Int, current: Int) = when {
+    current > number -> StepState.Done
+    current == number -> StepState.Active
+    else -> StepState.Pending
+}
+
+@Composable
+private fun RunningContent(f: ImportFlow.Running) {
+    val colors = MaterialTheme.colorScheme
+    val p = f.progress
+
+    FileCard(f.file)
+
+    ImportCard(contentPadding = PaddingValues(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            StepRow(
+                1, "Citesc extrasul",
+                p.readDetail ?: if (p.step == 1) "Citesc fișierul…" else null,
+                stepState(1, p.step)
+            )
+            StepRow(
+                2, "Găsesc tranzacțiile",
+                p.findDetail ?: if (p.step == 2) "Caut tranzacțiile…" else null,
+                stepState(2, p.step)
+            )
+            StepRow(3, "Categorizez", p.categorizeDetail, stepState(3, p.step)) {
+                if (p.aiRunning) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .background(colors.secondaryContainer, MaterialTheme.shapes.small)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Memory, null, tint = colors.onSecondaryContainer, modifier = Modifier.size(20.dp))
+                        Text(
+                            "Modelul local analizează ${merchantsText(p.aiMerchants)}…",
+                            style = PungaType.bodySm, color = colors.onSecondaryContainer
+                        )
+                    }
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
+                    Text(
+                        "Poate dura jumătate de minut",
+                        style = PungaType.caption, color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(tx.merchant, fontWeight = FontWeight.Medium, maxLines = 1)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${tx.date.format(dateFormat)} · ${tx.category ?: "Necategorizată"}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                if (tx.categorySource == CategorySource.AI) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "AI",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier
-                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                    )
-                }
-            }
-        }
+        Icon(Icons.Rounded.WifiOff, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
-            "$sign${tx.amount.format()} lei",
-            fontWeight = FontWeight.Bold,
-            color = if (tx.type == TransactionType.INCOME) MaterialTheme.colorScheme.tertiary
-            else MaterialTheme.colorScheme.onSurface
+            "Merge și fără internet · procesat pe telefon",
+            style = PungaType.caption, color = colors.onSurfaceVariant
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun CategorySheet(
-    tx: Transaction,
-    sameMerchantCount: Int,
-    onSelect: (String, Boolean) -> Unit,
-    onDismiss: () -> Unit
+private fun StepRow(
+    number: Int,
+    title: String,
+    detail: String?,
+    state: StepState,
+    extra: @Composable ColumnScope.() -> Unit = {}
 ) {
-    var applyToAll by remember { mutableStateOf(true) }
-
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text(tx.merchant, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("${tx.amount.format()} lei · ${tx.date.format(dateFormat)}", style = MaterialTheme.typography.bodySmall)
-
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Aplică pentru toate plățile de la acest comerciant", fontWeight = FontWeight.Medium)
-                    Text(
-                        "$sameMerchantCount tranzacții. Se salvează o regulă pentru importurile viitoare.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Switch(checked = applyToAll, onCheckedChange = { applyToAll = it })
+    val colors = MaterialTheme.colorScheme
+    val (background, foreground) = when (state) {
+        StepState.Done -> colors.tertiary to colors.onTertiary
+        StepState.Active -> colors.primary to colors.onPrimary
+        StepState.Pending -> colors.surfaceContainerHighest to colors.onSurfaceVariant
+    }
+    val spokenState = when (state) {
+        StepState.Done -> "terminat"
+        StepState.Active -> "în curs"
+        StepState.Pending -> "în așteptare"
+    }
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = spokenState },
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(28.dp).background(background, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (state == StepState.Done) {
+                Icon(Icons.Rounded.Check, null, tint = foreground, modifier = Modifier.size(18.dp))
+            } else {
+                Text("$number", style = PungaType.caption.copy(fontWeight = FontWeight.Bold), color = foreground)
             }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = PungaType.body.copy(fontWeight = FontWeight.Bold),
+                color = if (state == StepState.Pending) colors.onSurfaceVariant else colors.onSurface
+            )
+            if (detail != null) Text(detail, style = PungaType.bodySm, color = colors.onSurfaceVariant)
+            extra()
+        }
+    }
+}
 
-            Spacer(Modifier.height(16.dp))
-            Text("Alege categoria", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DefaultCategoryRules.categories.forEach { category ->
-                    FilterChip(
-                        selected = tx.category == category,
-                        onClick = { onSelect(category, applyToAll) },
-                        label = { Text(category) }
+// ---------- 2c · Rezultat ----------
+
+@Composable
+private fun DoneContent(
+    f: ImportFlow.Done,
+    all: List<Transaction>,
+    onShow: () -> Unit,
+    onReview: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val r = f.result
+    val month = r.month
+    val reviewCount = if (month == null) 0 else all.count {
+        it.categorySource == CategorySource.AI && YearMonth.from(it.date) == month
+    }
+
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        IconCircle(Icons.Rounded.TaskAlt, colors.tertiaryContainer, colors.onTertiaryContainer)
+        Spacer(Modifier.height(12.dp))
+        Text("${transactionsText(r.totalCount)} găsite", style = PungaType.titleLg)
+        Text(
+            listOfNotNull(month?.label(), "BRD").joinToString(" · "),
+            style = PungaType.body, color = colors.onSurfaceVariant
+        )
+        if (r.newCount < r.totalCount) {
+            Text(
+                "${r.newCount} noi · restul erau deja importate",
+                style = PungaType.bodySm, color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+
+    if (r.totalsMatch) {
+        Banner(colors.tertiaryContainer, colors.onTertiaryContainer, Icons.Rounded.CheckCircle) {
+            Text("Totalul se potrivește cu extrasul", style = PungaType.body.copy(fontWeight = FontWeight.Bold), color = colors.onTertiaryContainer)
+            r.expenses?.let {
+                Text("${it.format()} lei cheltuiți — exact cât scrie în PDF.", style = PungaType.bodySm, color = colors.onTertiaryContainer)
+            }
+        }
+    } else {
+        Banner(colors.errorContainer, colors.onErrorContainer, Icons.Rounded.Error) {
+            Text("Totalul nu se potrivește cu extrasul", style = PungaType.body.copy(fontWeight = FontWeight.Bold), color = colors.onErrorContainer)
+            Text("Verifică tranzacțiile lunii înainte să te bazezi pe cifre.", style = PungaType.bodySm, color = colors.onErrorContainer)
+        }
+    }
+
+    ImportCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        r.expenses?.let { KeyValueRow("Cheltuieli", "${it.format()} lei", r.expensesMatch) }
+        HorizontalDivider(color = colors.outlineVariant)
+        r.income?.let { KeyValueRow("Încasări", "${it.format()} lei", r.incomeMatch) }
+        HorizontalDivider(color = colors.outlineVariant)
+        r.net?.let { KeyValueRow("Sold net", "${it.formatSigned()} lei", r.balanceMatch) }
+    }
+
+    val aiCount = r.aiCategorized ?: 0
+    if (aiCount > 0) {
+        ImportCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AiBadge()
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (aiCount == 1) "Un comerciant categorisit de model"
+                        else "$aiCount comercianți categorisiți de model",
+                        style = PungaType.body.copy(fontWeight = FontWeight.Bold)
+                    )
+                    val names = r.aiMerchants.joinToString(", ")
+                    Text(
+                        if (names.isEmpty()) "Aruncă o privire." else "$names. Aruncă o privire.",
+                        style = PungaType.bodySm, color = colors.onSurfaceVariant
                     )
                 }
             }
         }
+    }
+
+    r.aiError?.let {
+        Banner(colors.errorContainer, colors.onErrorContainer, Icons.Rounded.Error) {
+            Text(it, style = PungaType.bodySm, color = colors.onErrorContainer)
+        }
+    }
+
+    if (month != null) {
+        AccentButton("Vezi ${month.monthName()}", null, onShow)
+    }
+    if (reviewCount > 0) {
+        TextButton(onClick = onReview, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(
+                if (reviewCount == 1) "Verifică tranzacția categorisită de AI"
+                else "Verifică cele $reviewCount tranzacții",
+                style = PungaType.label
+            )
+        }
+    }
+}
+
+@Composable
+private fun KeyValueRow(label: String, value: String, ok: Boolean?) {
+    val colors = MaterialTheme.colorScheme
+    val spoken = "$label $value" + when (ok) {
+        true -> ", se potrivește cu extrasul"
+        false -> ", nu se potrivește cu extrasul"
+        null -> ""
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = PungaType.body, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value, style = PungaType.amountRow)
+        if (ok != null) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                if (ok) Icons.Rounded.Check else Icons.Rounded.Error, null,
+                tint = if (ok) colors.tertiary else colors.error,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+// ---------- 2d · Eroare ----------
+
+@Composable
+private fun FailedContent(f: ImportFlow.Failed, onPick: () -> Unit, onSupported: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        IconCircle(Icons.Rounded.FindInPage, colors.surfaceContainerHighest, colors.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            if (f.notRecognized) "N-am recunoscut acest PDF" else "Importul nu a reușit",
+            style = PungaType.titleLg, textAlign = TextAlign.Center
+        )
+        Text(
+            if (f.notRecognized)
+                "Nu pare un extras de cont BRD, sau e o imagine scanată fără text. Nu s-a salvat nimic."
+            else "S-a întâmplat o eroare la citire. Nu s-a salvat nimic din acest fișier.",
+            style = PungaType.body, color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+
+    Banner(colors.errorContainer, colors.onErrorContainer, Icons.Rounded.Error) {
+        f.file?.let { Text(it.name, style = PungaType.body.copy(fontWeight = FontWeight.Bold), color = colors.onErrorContainer) }
+        Text(f.message, style = PungaType.bodySm, color = colors.onErrorContainer)
+    }
+
+    if (f.notRecognized) {
+        ImportCard {
+            Text("Ce poți încerca", style = PungaType.titleMd.copy(fontSize = androidx.compose.ui.unit.TextUnit.Unspecified))
+            Spacer(Modifier.height(8.dp))
+            TipRow(Icons.Rounded.Download, "Descarcă extrasul din aplicația BRD ca PDF, nu ca poză.")
+            TipRow(Icons.Rounded.DateRange, "Alege extrasul lunar complet, nu un fragment.")
+        }
+    }
+
+    AccentButton("Alege alt fișier", Icons.Rounded.FolderOpen, onPick)
+    TextButton(onClick = onSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text("Ce extrase sunt acceptate?", style = PungaType.label)
+    }
+}
+
+@Composable
+private fun TipRow(icon: ImageVector, text: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = PungaType.body, modifier = Modifier.weight(1f))
+    }
+}
+
+// ---------- componente comune ----------
+
+@Composable
+private fun FileCard(file: ImportFile) {
+    val colors = MaterialTheme.colorScheme
+    ImportCard {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(40.dp).background(colors.surfaceContainerHighest, MaterialTheme.shapes.medium),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Rounded.PictureAsPdf, null, tint = colors.primary, modifier = Modifier.size(22.dp)) }
+            Column(Modifier.weight(1f)) {
+                Text(file.name, style = PungaType.body.copy(fontWeight = FontWeight.Bold), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val detail = listOfNotNull(file.sizeBytes?.let(::sizeText), file.pages?.let { "$it pagini" })
+                    .joinToString(" · ")
+                if (detail.isNotEmpty()) Text(detail, style = PungaType.bodySm, color = colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportCard(
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLowest),
+        border = BorderStroke(1.dp, colors.outlineVariant)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(contentPadding),
+            horizontalAlignment = horizontalAlignment,
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun IconCircle(icon: ImageVector, container: Color, tint: Color) {
+    Box(Modifier.size(72.dp).background(container, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(36.dp))
+    }
+}
+
+@Composable
+private fun Banner(
+    container: Color,
+    content: Color,
+    icon: ImageVector,
+    text: @Composable ColumnScope.() -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().background(container, MaterialTheme.shapes.medium).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, null, tint = content, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f), content = text)
+    }
+}
+
+@Composable
+private fun AccentButton(text: String, icon: ImageVector?, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(containerColor = colors.secondary, contentColor = colors.onSecondary)
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = PungaType.titleMd)
     }
 }

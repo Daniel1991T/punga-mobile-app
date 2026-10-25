@@ -70,7 +70,9 @@ fun TransactionsScreen(
     initialCategory: String? = null,
     onInitialCategoryConsumed: () -> Unit = {},
     summaryViewModel: SummaryViewModel = hiltViewModel(),
-    viewModel: TransactionsViewModel = hiltViewModel()
+    viewModel: TransactionsViewModel = hiltViewModel(),
+    initialReviewOnly: Boolean = false,
+    onInitialReviewConsumed: () -> Unit = {},
 ) {
     val summaryState by summaryViewModel.state.collectAsStateWithLifecycle()
     val all by viewModel.all.collectAsStateWithLifecycle()
@@ -79,7 +81,7 @@ fun TransactionsScreen(
 
     var query by rememberSaveable { mutableStateOf("") }
     var typeFilter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
-    var aiOnly by rememberSaveable { mutableStateOf(false) }
+    var aiOnly by rememberSaveable { mutableStateOf(initialReviewOnly) }
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showMonths by remember { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
@@ -92,6 +94,16 @@ fun TransactionsScreen(
             aiOnly = false
             query = ""
             onInitialCategoryConsumed()
+        }
+    }
+
+    LaunchedEffect(initialReviewOnly) {
+        if (initialReviewOnly) {
+            aiOnly = true
+            typeFilter = TypeFilter.ALL
+            category = null
+            query = ""
+            onInitialReviewConsumed()
         }
     }
 

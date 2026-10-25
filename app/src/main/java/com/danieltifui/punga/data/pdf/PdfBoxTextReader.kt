@@ -28,4 +28,13 @@ class PdfBoxTextReader @Inject constructor(
             }
         }
     }
+
+    override suspend fun pageCount(uri: Uri): Int? = withContext(Dispatchers.IO) {
+        runCatching {
+            PDFBoxResourceLoader.init(context)
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                PDDocument.load(stream).use { it.numberOfPages }
+            }
+        }.getOrNull()
+    }
 }

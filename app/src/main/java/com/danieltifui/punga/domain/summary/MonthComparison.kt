@@ -18,7 +18,7 @@ object MonthComparison {
             val list = byMonth[month]
             MonthTotal(
                 month = month,
-                expensesMinor = list.orEmpty().filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount.minorUnits },
+                expensesMinor = list.orEmpty().filter { it.isSpending() }.sumOf { it.amount.minorUnits },
                 hasData = list != null
             )
         }
@@ -27,7 +27,7 @@ object MonthComparison {
     // Categoriile cu cheltuieli în luna aleasă, față de luna calendaristică precedentă
     fun categoryChanges(all: List<Transaction>, selected: YearMonth): List<CategoryChange> {
         fun totals(month: YearMonth): Map<String, Long> =
-            all.filter { YearMonth.from(it.date) == month && it.type == TransactionType.EXPENSE }
+            all.filter { YearMonth.from(it.date) == month && it.isSpending() }
                 .groupBy { it.category ?: "Altele" }
                 .mapValues { (_, list) -> list.sumOf { it.amount.minorUnits } }
 

@@ -1,17 +1,24 @@
 package com.danieltifui.punga.ui.home
 
-import android.R
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,6 +27,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,48 +39,37 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul exact
 import com.danieltifui.punga.domain.model.Transaction
-import com.danieltifui.punga.domain.model.TransactionType
 import com.danieltifui.punga.domain.summary.CategoryTotal
 import com.danieltifui.punga.domain.summary.SpendingSummary
+import com.danieltifui.punga.domain.summary.TRANSFERS_CATEGORY
+import com.danieltifui.punga.domain.summary.isTransferOut
+import com.danieltifui.punga.ui.components.bleed
 import com.danieltifui.punga.ui.components.categoryIcon
 import com.danieltifui.punga.ui.format.formatSigned
 import com.danieltifui.punga.ui.format.percentText
-import com.danieltifui.punga.ui.importing.ImportViewModel
 import com.danieltifui.punga.ui.summary.SummaryViewModel
 import com.danieltifui.punga.ui.theme.LocalPunga
 import com.danieltifui.punga.ui.theme.Manrope
 import com.danieltifui.punga.ui.theme.PungaType
 import com.danieltifui.punga.ui.theme.categoryColor
+import com.danieltifui.punga.ui.theme.onCatColor
+import kotlinx.coroutines.delay
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import android.provider.Settings
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul exact
-import com.danieltifui.punga.ui.components.bleed
-import com.danieltifui.punga.ui.theme.onCatColor
 import kotlin.time.Duration.Companion.milliseconds
 
 private val ro: Locale = Locale.forLanguageTag("ro-RO")
@@ -88,22 +85,18 @@ fun HomeScreen(
     onOpenTransactions: (String?) -> Unit,
     modifier: Modifier = Modifier,
     summaryViewModel: SummaryViewModel = hiltViewModel(),
-    importViewModel: ImportViewModel = hiltViewModel(),
+    onOpenImport: () -> Unit,
     onOpenRules: () -> Unit,
 ) {
     val state by summaryViewModel.state.collectAsStateWithLifecycle()
-    val importState by importViewModel.uiState.collectAsStateWithLifecycle()
+
     var confirmDelete by remember { mutableStateOf(false) }
     var showMonthList by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
 
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) importViewModel.importPdf(uri) }
-
     val summary = state.summary
     val selected = state.selected
-    val busy = importState.isLoading || importState.aiRunning
+
 
     Column(modifier.fillMaxSize()) {
 
@@ -157,28 +150,31 @@ fun HomeScreen(
 
             // Singurul buton accent din ecran
             item {
-                Column {
-                    Button(
-                        onClick = { picker.launch(arrayOf("application/pdf")) },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.secondary,
-                            contentColor = colors.onSecondary
-                        )
-                    ) {
-                        Icon(Icons.Rounded.UploadFile, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Importă extras", style = PungaType.titleMd)
-                    }
-                    ImportStatus(importState.isLoading, importState.aiRunning, importState.errorMessage, importState.lastImport)
+                Button(
+                    onClick = onOpenImport,
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.secondary,
+                        contentColor = colors.onSecondary
+                    )
+                ) {
+                    Icon(Icons.Rounded.UploadFile, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Importă extras", style = PungaType.titleMd)
                 }
             }
 
-            if (summary != null && selected != null && summary.byCategory.isNotEmpty()) {
-                item { DonutCard(summary) }
-                item { CategoriesCard(summary, state.monthTransactions, onSeeAll = onOpenTransactions, onOpenRules = onOpenRules) }
+            if (summary != null && selected != null) {
+                if (summary.byCategory.isNotEmpty()) item { DonutCard(summary) }
+                if (summary.byCategory.isNotEmpty() || summary.transfers.minorUnits > 0) {
+                    item {
+                        CategoriesCard(
+                            summary, state.monthTransactions,
+                            onSeeAll = onOpenTransactions, onOpenRules = onOpenRules
+                        )
+                    }
+                }
             }
 
             item { TrustNote() }
@@ -262,7 +258,8 @@ private fun MonthSelector(
 @Composable
 private fun SummaryCard(month: YearMonth, summary: SpendingSummary, transactionCount: Int) {
     val colors = MaterialTheme.colorScheme
-    val net = summary.income - summary.expenses
+    // Sold net real: includem și transferurile trimise, ca să se potrivească cu extrasul
+    val net = summary.income - summary.expenses - summary.transfers
     val positive = net.minorUnits >= 0
 
     Card(
@@ -295,6 +292,14 @@ private fun SummaryCard(month: YearMonth, summary: SpendingSummary, transactionC
                     )
                 }
             }
+            if (summary.transfers.minorUnits > 0) {
+                Text(
+                    "Transferuri trimise: ${summary.transfers.format()} lei · nu intră în cheltuieli",
+                    style = PungaType.bodySm,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Rounded.Description, contentDescription = null,
@@ -302,33 +307,6 @@ private fun SummaryCard(month: YearMonth, summary: SpendingSummary, transactionC
                 )
                 Spacer(Modifier.width(8.dp))
                 Text("$transactionCount tranzacții · extras BRD", style = PungaType.bodySm, color = colors.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-// Mesajele importului, simplu, până facem ecranele de import din design.
-@Composable
-private fun ImportStatus(
-    isLoading: Boolean,
-    aiRunning: Boolean,
-    error: String?,
-    result: com.danieltifui.punga.ui.importing.ImportResult?
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (isLoading || aiRunning) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (aiRunning) Text("Categorizez cu AI… poate dura jumătate de minut.", style = PungaType.bodySm, color = colors.onSurfaceVariant)
-        error?.let { Text(it, style = PungaType.bodySm, color = colors.error) }
-        result?.let { r ->
-            Text("Importate ${r.newCount} tranzacții noi din ${r.totalCount}.", style = PungaType.bodySm)
-            Text(
-                if (r.totalsMatch) "Totalul se potrivește cu extrasul" else "Atenție: totalul nu se potrivește cu extrasul",
-                style = PungaType.bodySm,
-                color = if (r.totalsMatch) colors.tertiary else colors.error
-            )
-            r.aiCategorized?.let { n ->
-                if (n > 0) Text("AI a categorizat $n comercianți noi. Verifică-i în Tranzacții.", style = PungaType.bodySm)
             }
         }
     }
@@ -452,7 +430,7 @@ private fun CategoriesCard(
         }
         summary.byCategory.forEach { item ->
             val inCategory = transactions
-                .filter { it.type == TransactionType.EXPENSE && (it.category ?: "Altele") == item.category }
+                .filter { it.isSpendingIn(item.category) }
                 .sortedByDescending { it.date }
             CategoryBlock(
                 item = item,
@@ -464,8 +442,31 @@ private fun CategoriesCard(
                 onSeeAll = { onSeeAll(item.category) }
             )
         }
+
+        // Transferurile trimise: vizibile, dar în afara totalului de cheltuieli
+        if (summary.transfers.minorUnits > 0) {
+            val transferTx = transactions.filter { it.isTransferOut() }.sortedByDescending { it.date }
+            HorizontalDivider(
+                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            CategoryBlock(
+                item = CategoryTotal(TRANSFERS_CATEGORY, summary.transfers, transferTx.size, 0.0),
+                maxMinor = maxMinor,
+                transactions = transferTx,
+                open = expanded == TRANSFERS_CATEGORY,
+                animate = animate,
+                excluded = true,
+                onToggle = { expanded = if (expanded == TRANSFERS_CATEGORY) null else TRANSFERS_CATEGORY },
+                onSeeAll = { onSeeAll(TRANSFERS_CATEGORY) }
+            )
+        }
     }
 }
+
+// Cheltuială din categoria dată (necategorizatele intră la „Altele”)
+private fun Transaction.isSpendingIn(category: String): Boolean =
+    type == com.danieltifui.punga.domain.model.TransactionType.EXPENSE && (this.category ?: "Altele") == category
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -475,11 +476,12 @@ private fun CategoryBlock(
     transactions: List<Transaction>,
     open: Boolean,
     animate: Boolean,
+    excluded: Boolean = false,
     onToggle: () -> Unit,
     onSeeAll: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val color = categoryColor(item.category)
+    val color = if (excluded) colors.outline else categoryColor(item.category)
     val onCat = onCatColor()
     val fraction = if (maxMinor == 0L) 0f else (item.total.minorUnits.toFloat() / maxMinor).coerceIn(0f, 1f)
 
@@ -505,8 +507,10 @@ private fun CategoryBlock(
     }
 
     val count = transactions.size
-    val description = "${item.category}, ${item.total.format()} lei, ${percentText(item.percent)} din cheltuieli, " +
-            "$count tranzacții"
+    val description = if (excluded)
+        "${item.category}, ${item.total.format()} lei, nu intră în cheltuieli, $count tranzacții"
+    else
+        "${item.category}, ${item.total.format()} lei, ${percentText(item.percent)} din cheltuieli, $count tranzacții"
 
     Column(
         Modifier.fillMaxWidth()
@@ -514,7 +518,7 @@ private fun CategoryBlock(
             .background(container, MaterialTheme.shapes.medium)
             .padding(horizontal = 8.dp)
     ) {
-        // Rândul categoriei (zona de apăsare iese 8dp până la marginea containerului)
+        // Rândul categoriei (zona de apăsare iese până la marginea containerului)
         Row(
             Modifier.bleed(16.dp)
                 .clip(MaterialTheme.shapes.medium)
@@ -544,7 +548,11 @@ private fun CategoryBlock(
                     Spacer(Modifier.width(8.dp))
                     Column(horizontalAlignment = Alignment.End) {
                         Text(item.total.format(), style = PungaType.amountMd)
-                        Text(percentText(item.percent), style = PungaType.caption, color = colors.onSurfaceVariant)
+                        Text(
+                            if (excluded) "nu intră în total" else percentText(item.percent),
+                            style = PungaType.caption,
+                            color = colors.onSurfaceVariant
+                        )
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -625,6 +633,7 @@ private fun TransactionLine(tx: Transaction) {
         Text(tx.amount.format(), style = PungaType.amountRow)
     }
 }
+
 @Composable
 private fun TrustNote() {
     Row(

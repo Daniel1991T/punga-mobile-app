@@ -1,44 +1,74 @@
 package com.danieltifui.punga.ui.importing
 
+import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danieltifui.punga.data.ai.ModelStore
 import com.danieltifui.punga.domain.categorization.CategorizeWithAi
 import com.danieltifui.punga.domain.categorization.RuleBasedCategorizer
+import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul exact
+import com.danieltifui.punga.domain.model.Money
 import com.danieltifui.punga.domain.model.Transaction
+import com.danieltifui.punga.domain.model.TransactionType
+import com.danieltifui.punga.domain.parser.ParsedStatement
 import com.danieltifui.punga.domain.parser.StatementParser
 import com.danieltifui.punga.domain.pdf.PdfTextReader
 import com.danieltifui.punga.domain.repository.TransactionRepository
+import com.danieltifui.punga.ui.format.transactionsText
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
-// Rezultatul ultimului import, pentru mesajul din UI
+// Rezultatul unui import, pentru ecranul „Import finalizat”
 data class ImportResult(
     val newCount: Int,
     val totalCount: Int,
     val totalsMatch: Boolean,
-    val aiCategorized: Int? = null      // null = AI nu a rulat
+    val aiCategorized: Int? = null,           // null = AI nu a rulat
+    val month: YearMonth? = null,
+    val expenses: Money? = null,
+    val income: Money? = null,
+    val net: Money? = null,
+    val expensesMatch: Boolean? = null,       // null = extrasul nu are totalul respectiv
+    val incomeMatch: Boolean? = null,
+    val balanceMatch: Boolean? = null,
+    val aiMerchants: List<String> = emptyList(),
+    val aiError: String? = null
 )
 
-data class ImportUiState(
-    val transactions: List<Transaction> = emptyList(),
-    val isLoading: Boolean = false,
+data class ImportFile(val name: String, val sizeBytes: Long?, val pages: Int?)
+
+// Ce se vede în ecranul cu cei trei pași
+data class ImportProgress(
+    val step: Int = 1,                        // 1 citesc · 2 găsesc tranzacțiile · 3 categorizez
+    val readDetail: String? = null,
+    val findDetail: String? = null,
+    val categorizeDetail: String? = null,
     val aiRunning: Boolean = false,
-    val lastImport: ImportResult? = null,
-    val errorMessage: String? = null
+    val aiMerchants: Int = 0
 )
+
+sealed interface ImportFlow {
+    data object Idle : ImportFlow
+    data class Running(val file: ImportFile, val progress: ImportProgress) : ImportFlow
+    data class Done(val file: ImportFile, val result: ImportResult) : ImportFlow
+    data class Failed(val file: ImportFile?, val message: String, val notRecognized: Boolean) : ImportFlow
+}
 
 @HiltViewModel
 class ImportViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val repository: TransactionRepository,
     private val pdfReader: PdfTextReader,
     private val parser: StatementParser,
@@ -47,68 +77,148 @@ class ImportViewModel @Inject constructor(
     private val categorizeWithAi: CategorizeWithAi
 ) : ViewModel() {
 
-    // Starea "temporară" a importului; lista vine din bază
-    private data class ImportStatus(
-        val isLoading: Boolean = false,
-        val aiRunning: Boolean = false,
-        val lastImport: ImportResult? = null,
-        val errorMessage: String? = null
-    )
+    private val _flow = MutableStateFlow<ImportFlow>(ImportFlow.Idle)
+    val flow: StateFlow<ImportFlow> = _flow
 
-    private val status = MutableStateFlow(ImportStatus())
-
-    val uiState: StateFlow<ImportUiState> =
-        combine(repository.observeTransactions(), status) { list, st ->
-            ImportUiState(list, st.isLoading, st.aiRunning, st.lastImport, st.errorMessage)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState())
+    // Înapoi la ecranul de alegere (nu întrerupe un import în curs)
+    fun reset() {
+        if (_flow.value !is ImportFlow.Running) _flow.value = ImportFlow.Idle
+    }
 
     fun importPdf(uri: Uri) {
+        if (_flow.value is ImportFlow.Running) return
         viewModelScope.launch {
-            status.update { ImportStatus(isLoading = true) }
-            val result: ImportResult
+            val pages = runCatching { pdfReader.pageCount(uri) }.getOrNull()
+            val file = fileInfo(uri).copy(pages = pages)
+            _flow.value = ImportFlow.Running(file, ImportProgress(step = 1))
+
+            var result: ImportResult
+            var progress: ImportProgress
+            var unknownMerchants: Int
             try {
                 val text = pdfReader.read(uri)
-                if (!parser.canParse(text)) {
-                    status.update { ImportStatus(errorMessage = "Nu recunosc formatul extrasului. Momentan sunt suportate extrasele BRD.") }
+                if (text.isBlank()) {
+                    _flow.value = ImportFlow.Failed(file, "Fișierul nu conține text care poate fi citit.", true)
                     return@launch
                 }
+                if (!parser.canParse(text)) {
+                    _flow.value = ImportFlow.Failed(file, "Fișierul nu pare un extras BRD.", true)
+                    return@launch
+                }
+                _flow.value = ImportFlow.Running(file, ImportProgress(step = 2))
+
                 val statement = parser.parse(text)
+                val list = statement.transactions
+                val expensesCount = list.count { it.type == TransactionType.EXPENSE }
+
                 val userRules = repository.getUserRules()
-                val categorized = statement.transactions.map { categorizer.categorize(it, userRules) }
+                val categorized = list.map { categorizer.categorize(it, userRules) }
+                val byRules = categorized.count { it.category != null }
+                unknownMerchants = categorized
+                    .filter { it.type == TransactionType.EXPENSE && it.category == null }
+                    .map { it.merchant }.distinct().size
+
+                progress = ImportProgress(
+                    step = 3,
+                    readDetail = listOfNotNull(
+                        pages?.let { "$it pagini" },
+                        periodText(list)?.let { "perioada $it" }
+                    ).joinToString(" · ").ifEmpty { null },
+                    findDetail = "${transactionsText(list.size)} · $expensesCount cheltuieli, ${list.size - expensesCount} încasări",
+                    categorizeDetail = "$byRules după reguli" +
+                            if (unknownMerchants > 0) " · $unknownMerchants de verificat" else ""
+                )
+                _flow.value = ImportFlow.Running(file, progress)
+
                 val added = repository.importTransactions(categorized)
-                result = ImportResult(added, statement.transactions.size, statement.matchesStatementTotals)
-                status.update { ImportStatus(lastImport = result) }
+                result = buildResult(statement, added)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status.update { ImportStatus(errorMessage = "Importul a eșuat: ${e.message ?: "eroare necunoscută"}") }
+                _flow.value = ImportFlow.Failed(file, "Importul a eșuat: ${e.message ?: "eroare necunoscută"}", false)
                 return@launch
             }
 
-            // Pasul 2: AI pentru comercianții necunoscuți, doar dacă modelul e instalat
-            // și s-au adăugat tranzacții noi. Dacă eșuează, importul rămâne valid.
+            // AI pentru comercianții necunoscuți, doar dacă modelul e instalat și s-au adăugat
+            // tranzacții noi. Dacă eșuează, importul rămâne valid.
             if (result.newCount > 0 && modelStore.isInstalled()) {
-                status.update { it.copy(aiRunning = true) }
+                _flow.value = ImportFlow.Running(
+                    file, progress.copy(aiRunning = unknownMerchants > 0, aiMerchants = unknownMerchants)
+                )
                 try {
                     val run = categorizeWithAi()
-                    status.update {
-                        it.copy(aiRunning = false, lastImport = result.copy(aiCategorized = run.categorized))
-                    }
+                    result = result.copy(
+                        aiCategorized = run.categorized,
+                        aiMerchants = aiMerchantNames(result.month)
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
-                    status.update {
-                        it.copy(
-                            aiRunning = false,
-                            errorMessage = "Importul a reușit, dar categorizarea AI a eșuat: ${e.message}"
-                        )
-                    }
+                    result = result.copy(aiError = "Categorizarea AI a eșuat: ${e.message}")
                 }
             }
+            _flow.value = ImportFlow.Done(file, result)
         }
     }
 
     fun changeCategory(id: Long, category: String, applyToAll: Boolean) {
         viewModelScope.launch { repository.setCategory(id, category, applyToAll) }
+    }
+
+    // ---- ajutătoare ----
+
+    private fun buildResult(statement: ParsedStatement, added: Int): ImportResult {
+        val list = statement.transactions
+        val expenses = list.filter { it.type == TransactionType.EXPENSE }.fold(Money(0)) { a, t -> a + t.amount }
+        val income = list.filter { it.type == TransactionType.INCOME }.fold(Money(0)) { a, t -> a + t.amount }
+        val net = income - expenses
+        val opening = statement.openingBalance
+        val closing = statement.closingBalance
+        return ImportResult(
+            newCount = added,
+            totalCount = list.size,
+            totalsMatch = statement.matchesStatementTotals,
+            month = list.groupingBy { YearMonth.from(it.date) }.eachCount().maxByOrNull { it.value }?.key,
+            expenses = expenses,
+            income = income,
+            net = net,
+            expensesMatch = statement.totalDebit?.let { it.minorUnits == expenses.minorUnits },
+            incomeMatch = statement.totalCredit?.let { it.minorUnits == income.minorUnits },
+            balanceMatch = if (opening != null && closing != null)
+                (opening + net).minorUnits == closing.minorUnits else null
+        )
+    }
+
+    // Primii comercianți categorisiți de model în luna importată
+    private suspend fun aiMerchantNames(month: YearMonth?): List<String> {
+        if (month == null) return emptyList()
+        return repository.observeTransactions().first()
+            .filter { it.categorySource == CategorySource.AI && YearMonth.from(it.date) == month }
+            .map { it.merchant }
+            .distinct()
+            .take(3)
+    }
+
+    private fun fileInfo(uri: Uri): ImportFile {
+        context.contentResolver.query(
+            uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                val name = c.getString(0) ?: "extras.pdf"
+                val size = if (c.isNull(1)) null else c.getLong(1)
+                return ImportFile(name, size, null)
+            }
+        }
+        return ImportFile("extras.pdf", null, null)
+    }
+
+    private fun periodText(list: List<Transaction>): String? {
+        val from: LocalDate = list.minOfOrNull { it.date } ?: return null
+        val to: LocalDate = list.maxOf { it.date }
+        val ro = Locale.forLanguageTag("ro-RO")
+        return if (YearMonth.from(from) == YearMonth.from(to))
+            "${from.dayOfMonth}–${to.format(DateTimeFormatter.ofPattern("d MMM yyyy", ro))}"
+        else
+            "${from.format(DateTimeFormatter.ofPattern("d MMM", ro))} – ${to.format(DateTimeFormatter.ofPattern("d MMM yyyy", ro))}"
     }
 }
