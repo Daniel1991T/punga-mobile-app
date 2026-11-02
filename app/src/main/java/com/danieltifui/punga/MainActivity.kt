@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danieltifui.punga.data.settings.SettingsStore
 import com.danieltifui.punga.data.settings.ThemeMode          // verifică pachetul exact
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var settings: SettingsStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {

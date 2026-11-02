@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#000000"
+        android:pathData="M41,31 C45,35 49,35 54,31 C59,35 63,35 67,31 L63,41 L45,41 Z" />
+
+    <path
+        android:fillColor="#000000"
+        android:pathData="M45,42.5 H63 A2,2 0 0 1 63,46.5 H45 A2,2 0 0 1 45,42.5 Z" />
+
+    <!-- Corpul, cu inelul donutului decupat (evenOdd) -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M45,48 C33,53 29,62 31,70 C33,80 43,85 54,85 C65,85 75,80 77,70 C79,62 75,53 63,48 Z
+                          M54,52.5 A14.5,14.5 0 1 1 54,81.5 A14.5,14.5 0 1 1 54,52.5 Z
+                          M54,60.5 A6.5,6.5 0 1 1 54,73.5 A6.5,6.5 0 1 1 54,60.5 Z" />
+</vector>
