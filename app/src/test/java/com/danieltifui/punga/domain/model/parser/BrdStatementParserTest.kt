@@ -107,4 +107,29 @@ class BrdStatementParserTest {
         assertFalse(isIncomeDescription("Utilizare POS comerciant strain."))
         assertTrue(isIncomeDescription("Transfer credit - Retur fonduri"))
     }
+
+    @Test
+    fun `column marker decides income, even for returns`() {
+        val text = """
+            BRD-Groupe Societe Generale
+            Sold initial / Start balance 100,00
+            22/10/2026 Transfer credit - Retur fonduri 149,00~C 09/10/2026
+            Card/Terminale
+            OP 9959384/90931
+            Card nr....0191
+            PDFE.COM* X6BD8L Sant Cugat de ESP
+            23/10/2026 Utilizare POS comerciant strain. 10,00~D 21/10/2026
+            Card/Terminale
+            OP 1/1
+            Card nr....0191
+            Magazin
+            Total debit / Total credit 10,00 149,00
+            Sold final / End balance 239,00
+        """.trimIndent()
+
+        val statement = BrdStatementParser().parse(text)
+
+        assertEquals(TransactionType.INCOME, statement.transactions[0].type)
+        assertEquals(TransactionType.EXPENSE, statement.transactions[1].type)
+    }
 }

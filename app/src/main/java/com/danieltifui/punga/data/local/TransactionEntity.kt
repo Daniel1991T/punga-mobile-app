@@ -19,7 +19,7 @@ import androidx.room.PrimaryKey
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val epochDay: Long,
-    val type: String,          // "INCOME" sau "EXPENSE"
+    val type: String,          // „INCOME" sau "EXPENSE”
     val amountMinor: Long,
     val currency: String,
     val merchant: String,

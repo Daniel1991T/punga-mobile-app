@@ -6,7 +6,9 @@ import com.danieltifui.punga.domain.model.TransactionType
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-// Parser pentru extrasele BRD, în formatul produs de PdfBox cu sortByPosition = true
+// Parser pentru extrasele BRD, în formatul produs de PdfBox cu sortByPosition = true.
+// Cititorul de PDF lipește la suma fiecărei tranzacții coloana ei: „149,00~C” (Credit)
+// sau „149,00~D” (Debit). Coloana decide dacă e venit sau cheltuială; descrierea e plan B.
 class BrdStatementParser : StatementParser {
 
     override fun canParse(text: String): Boolean =
@@ -14,13 +16,26 @@ class BrdStatementParser : StatementParser {
 
     override fun parse(text: String): ParsedStatement {
         val lines = text.lines().map { it.trim() }
-        val transactions = splitIntoBlocks(lines).map { parseBlock(it) }
+        val blocks = splitIntoBlocks(lines)
+        val totalDebit = findAmount(lines, TOTALS, group = 1)
+        val totalCredit = findAmount(lines, TOTALS, group = 2)
+
+        val byColumn = blocks.map { parseBlock(it, useColumn = true) }
+        val byDescription = blocks.map { parseBlock(it, useColumn = false) }
+        // Coloana e mai sigură. Dacă nu se potrivește cu totalurile din extras,
+        // dar descrierea da, o folosim pe aceasta.
+        val transactions = when {
+            matchesTotals(byColumn, totalDebit, totalCredit) -> byColumn
+            matchesTotals(byDescription, totalDebit, totalCredit) -> byDescription
+            else -> byColumn
+        }
+
         return ParsedStatement(
             transactions = transactions,
             openingBalance = findAmount(lines, OPENING_BALANCE, group = 1),
             closingBalance = findAmount(lines, CLOSING_BALANCE, group = 1),
-            totalDebit = findAmount(lines, TOTALS, group = 1),
-            totalCredit = findAmount(lines, TOTALS, group = 2)
+            totalDebit = totalDebit,
+            totalCredit = totalCredit
         )
     }
 
@@ -51,9 +66,11 @@ class BrdStatementParser : StatementParser {
         return blocks
     }
 
-    private fun parseBlock(block: RawBlock): Transaction {
+    private fun parseBlock(block: RawBlock, useColumn: Boolean): Transaction {
         val (dateText, description, amountText) = block.header.destructured
-        val isIncome = isIncomeDescription(description)
+        val column = block.header.groupValues[4]          // „C”, „D” sau gol (fără informație)
+        val isIncome = if (useColumn && column.isNotEmpty()) column == "C"
+        else isIncomeDescription(description)
         return Transaction(
             date = LocalDate.parse(dateText, DATE_FORMAT),
             type = if (isIncome) TransactionType.INCOME else TransactionType.EXPENSE,
@@ -64,7 +81,7 @@ class BrdStatementParser : StatementParser {
     }
 
     // La retragerile de la bancomat, comerciantul extras e doar adresa bancomatului.
-// Punem în față „Retragere numerar”, ca regula implicită să le recunoască oriunde.
+    // Punem în față „Retragere numerar”, ca regula implicită să le recunoască oriunde.
     private fun cashWithdrawalMerchant(description: String, merchant: String): String =
         when {
             !description.startsWith("Retrageri de numerar") -> merchant
@@ -86,11 +103,19 @@ class BrdStatementParser : StatementParser {
         lines.firstNotNullOfOrNull { regex.matchEntire(it)?.groupValues?.get(group) }
             ?.let { Money.parseRomanian(it) }
 
+    private fun matchesTotals(list: List<Transaction>, debit: Money?, credit: Money?): Boolean {
+        if (debit == null || credit == null) return false
+        val expenses = list.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount.minorUnits }
+        val income = list.filter { it.type == TransactionType.INCOME }.sumOf { it.amount.minorUnits }
+        return expenses == debit.minorUnits && income == credit.minorUnits
+    }
+
     private companion object {
         const val AMOUNT = """\d{1,3}(?:\.\d{3})*,\d{2}"""
 
-        // "01/09/2026 Utilizare POS comerciant strain. 23,99 30/08/2026"
-        val HEADER = Regex("""^(\d{2}/\d{2}/\d{4}) (.+?) ($AMOUNT) (\d{2}/\d{2}/\d{4})$""")
+        // "01/09/2026 Utilizare POS comerciant strain. 23,99~D 30/08/2026"
+        // „~C” / „~D” (coloana) poate lipsi, de exemplu în testele cu text simplu.
+        val HEADER = Regex("""^(\d{2}/\d{2}/\d{4}) (.+?) ($AMOUNT)(?:~([CD]))? (\d{2}/\d{2}/\d{4})$""")
         val OPENING_BALANCE = Regex("""^Sold initial / Start balance ($AMOUNT)$""")
         val CLOSING_BALANCE = Regex("""^Sold final / End balance ($AMOUNT)$""")
         val TOTALS = Regex("""^Total debit / Total credit ($AMOUNT) ($AMOUNT)$""")
@@ -103,13 +128,11 @@ class BrdStatementParser : StatementParser {
             "PJR01INCR", "Pag.", "Data oper.", "Trans.Date"
         )
         val END_MARKERS = listOf("Total debit / Total credit", "Sold final / End balance")
-
     }
 }
 
-// Venit: descrierea începe cu "Incasare", sau e un "Transfer credit" care conține "Incasare".
-// "Transfer credit-Plata intrab." este o plată trimisă, deci cheltuială.
-// Venit: „Incasare…” sau un transfer credit de tip încasare / retur. „Transfer credit-Plata…” e cheltuială.
+// Plan B când coloana lipsește: venit = „Incasare…” sau un transfer credit de tip încasare / retur.
+// „Transfer credit-Plata…” este cheltuială.
 internal fun isIncomeDescription(description: String): Boolean {
     val d = description.trim()
     return d.startsWith("Incasare") ||
