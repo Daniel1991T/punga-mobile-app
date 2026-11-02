@@ -4,6 +4,7 @@ import com.danieltifui.punga.domain.model.Money
 import com.danieltifui.punga.domain.model.TransactionType
 import com.danieltifui.punga.domain.parser.BrdStatementParser
 import com.danieltifui.punga.domain.parser.isIncomeDescription
+import com.danieltifui.punga.domain.parser.isRefundDescription
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -109,7 +110,7 @@ class BrdStatementParserTest {
     }
 
     @Test
-    fun `column marker decides income, even for returns`() {
+    fun `column marker decides credit, and returns become refunds`() {
         val text = """
             BRD-Groupe Societe Generale
             Sold initial / Start balance 100,00
@@ -129,7 +130,16 @@ class BrdStatementParserTest {
 
         val statement = BrdStatementParser().parse(text)
 
-        assertEquals(TransactionType.INCOME, statement.transactions[0].type)
+        assertEquals(TransactionType.REFUND, statement.transactions[0].type)
         assertEquals(TransactionType.EXPENSE, statement.transactions[1].type)
+        // Returul face parte din Total credit, deci totalurile se potrivesc în continuare
+        assertTrue(statement.matchesStatementTotals)
+    }
+
+    @Test
+    fun refundDescription_recognizesReturns() {
+        assertTrue(isRefundDescription("Transfer credit - Retur fonduri"))
+        assertFalse(isRefundDescription("Transfer credit- Incasare intrab"))
+        assertFalse(isRefundDescription("Incasare instant"))
     }
 }

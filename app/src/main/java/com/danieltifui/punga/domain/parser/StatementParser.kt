@@ -26,8 +26,11 @@ data class ParsedStatement(
         transactions.filter { it.type == type }
             .fold(Money(0)) { total, transaction -> total + transaction.amount }
 
+    // Toți banii intrați în cont: încasări + retururi (coloana Credit)
+    fun creditTotal(): Money = totalOf(TransactionType.INCOME) + totalOf(TransactionType.REFUND)
+
     // Adevărat dacă ce am citit se potrivește cu totalurile tipărite de bancă
     val matchesStatementTotals: Boolean
         get() = totalDebit == totalOf(TransactionType.EXPENSE) &&
-                totalCredit == totalOf(TransactionType.INCOME)
+                totalCredit == creditTotal()
 }

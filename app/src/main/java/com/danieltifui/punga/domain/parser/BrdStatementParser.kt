@@ -3,6 +3,7 @@ package com.danieltifui.punga.domain.parser
 import com.danieltifui.punga.domain.model.Money
 import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.model.TransactionType
+import com.danieltifui.punga.domain.model.isCredit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -69,11 +70,17 @@ class BrdStatementParser : StatementParser {
     private fun parseBlock(block: RawBlock, useColumn: Boolean): Transaction {
         val (dateText, description, amountText) = block.header.destructured
         val column = block.header.groupValues[4]          // „C”, „D” sau gol (fără informație)
-        val isIncome = if (useColumn && column.isNotEmpty()) column == "C"
+        val isCredit = if (useColumn && column.isNotEmpty()) column == "C"
         else isIncomeDescription(description)
+        // Banii intrați pentru o plată anulată sunt retur, nu venit
+        val type = when {
+            !isCredit -> TransactionType.EXPENSE
+            isRefundDescription(description) -> TransactionType.REFUND
+            else -> TransactionType.INCOME
+        }
         return Transaction(
             date = LocalDate.parse(dateText, DATE_FORMAT),
-            type = if (isIncome) TransactionType.INCOME else TransactionType.EXPENSE,
+            type = type,
             amount = Money.parseRomanian(amountText),
             merchant = cashWithdrawalMerchant(description, extractMerchant(block.details, fallback = description)),
             operationId = block.details.firstOrNull { OPERATION_ID.matches(it) }
@@ -106,8 +113,8 @@ class BrdStatementParser : StatementParser {
     private fun matchesTotals(list: List<Transaction>, debit: Money?, credit: Money?): Boolean {
         if (debit == null || credit == null) return false
         val expenses = list.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount.minorUnits }
-        val income = list.filter { it.type == TransactionType.INCOME }.sumOf { it.amount.minorUnits }
-        return expenses == debit.minorUnits && income == credit.minorUnits
+        val credits = list.filter { it.type.isCredit }.sumOf { it.amount.minorUnits }
+        return expenses == debit.minorUnits && credits == credit.minorUnits
     }
 
     private companion object {
@@ -138,3 +145,7 @@ internal fun isIncomeDescription(description: String): Boolean {
     return d.startsWith("Incasare") ||
             (d.startsWith("Transfer credit") && (d.contains("Incasare") || d.contains("Retur")))
 }
+
+// Retur: bani primiți înapoi pentru o plată, de exemplu „Transfer credit - Retur fonduri”
+internal fun isRefundDescription(description: String): Boolean =
+    description.contains("Retur", ignoreCase = true)

@@ -38,6 +38,7 @@ import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul
 import com.danieltifui.punga.domain.model.Money
 import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.model.TransactionType
+import com.danieltifui.punga.domain.model.isCredit
 import com.danieltifui.punga.ui.components.AiBadge
 import com.danieltifui.punga.ui.components.CategoryTag
 import com.danieltifui.punga.ui.components.bleed
@@ -110,7 +111,7 @@ fun TransactionsScreen(
     fun categoryOf(tx: Transaction) = tx.category ?: if (tx.type == TransactionType.INCOME) "Venit" else "Altele"
 
     val categoriesInMonth = remember(monthTx) {
-        monthTx.filter { it.type == TransactionType.EXPENSE }
+        monthTx.filter { it.type != TransactionType.INCOME }   // plăți și retururi
             .groupingBy { categoryOf(it) }.eachCount()
             .entries.sortedByDescending { it.value }.map { it.key }
     }
@@ -121,7 +122,7 @@ fun TransactionsScreen(
         val q = query.trim()
         monthTx.filter { tx ->
             (typeFilter == TypeFilter.ALL ||
-                    (typeFilter == TypeFilter.EXPENSES && tx.type == TransactionType.EXPENSE) ||
+                    (typeFilter == TypeFilter.EXPENSES && tx.type != TransactionType.INCOME) ||
                     (typeFilter == TypeFilter.INCOME && tx.type == TransactionType.INCOME)) &&
                     (activeCategory == null || categoryOf(tx) == activeCategory) &&
                     (!aiOnly || tx.categorySource == CategorySource.AI) &&
@@ -356,9 +357,9 @@ private fun PungaFilterChip(
 @Composable
 private fun DayHeader(date: LocalDate, list: List<Transaction>) {
     val colors = MaterialTheme.colorScheme
-    val income = list.filter { it.type == TransactionType.INCOME }.sumOf { it.amount.minorUnits }
+    val credits = list.filter { it.type.isCredit }.sumOf { it.amount.minorUnits }
     val expenses = list.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount.minorUnits }
-    val net = Money(income - expenses, list.first().amount.currency)
+    val net = Money(credits - expenses, list.first().amount.currency)
     Row(
         Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween
@@ -377,10 +378,12 @@ private fun DayHeader(date: LocalDate, list: List<Transaction>) {
 private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val income = tx.type == TransactionType.INCOME
+    val credit = tx.type.isCredit                       // încasare sau retur: suma cu „+”
     val category = tx.category ?: if (income) "Venit" else "Altele"
+    val label = if (tx.type == TransactionType.REFUND) "$category · retur" else category
     val accent = if (income) colors.tertiary else categoryColor(category)
     val isAi = tx.categorySource == CategorySource.AI
-    val amountText = if (income) "+${tx.amount.format()}" else "\u2212${tx.amount.format()}"
+    val amountText = if (credit) "+${tx.amount.format()}" else "\u2212${tx.amount.format()}"
 
     // Starea „apăsat": fundal surface-sunken
     val interaction = remember { MutableInteractionSource() }
@@ -391,7 +394,7 @@ private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
             .background(if (pressed) colors.surfaceContainerHighest else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics(mergeDescendants = true) {
-                contentDescription = "${tx.merchant}, $category, $amountText lei" +
+                contentDescription = "${tx.merchant}, $label, $amountText lei" +
                         if (isAi) ", categorisită de AI, de verificat" else ""
             }
             .heightIn(min = 72.dp)
@@ -409,7 +412,7 @@ private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
             Text(tx.merchant, style = PungaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CategoryTag(category, accent, Modifier.weight(1f, fill = false))
+                CategoryTag(label, accent, Modifier.weight(1f, fill = false))
                 if (isAi) {
                     Spacer(Modifier.width(6.dp))
                     AiBadge()
@@ -417,7 +420,7 @@ private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(amountText, style = PungaType.amountRow, color = if (income) colors.tertiary else colors.onSurface)
+            Text(amountText, style = PungaType.amountRow, color = if (credit) colors.tertiary else colors.onSurface)
             Text("lei", style = PungaType.caption, color = colors.onSurfaceVariant)
         }
     }

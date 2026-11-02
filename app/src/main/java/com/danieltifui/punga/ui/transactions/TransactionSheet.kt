@@ -22,6 +22,7 @@ import com.danieltifui.punga.domain.categorization.DefaultCategoryRules
 import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul
 import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.model.TransactionType
+import com.danieltifui.punga.domain.model.isCredit
 import com.danieltifui.punga.ui.components.AiBadge
 import com.danieltifui.punga.ui.components.CategoryTag
 import com.danieltifui.punga.ui.components.categoryIcon
@@ -56,7 +57,8 @@ fun TransactionSheet(
     val shortList = remember(tx.id, suggested) { (listOf(current) + suggested).distinct().take(6) }
     val shown = if (showAll) allCategories else shortList
     val keyword = tx.merchant.trim().lowercase()
-    val amountText = if (income) "+${tx.amount.format()}" else "\u2212${tx.amount.format()}"
+    val credit = tx.type.isCredit                       // încasare sau retur: suma cu „+”
+    val amountText = if (credit) "+${tx.amount.format()}" else "\u2212${tx.amount.format()}"
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -90,7 +92,7 @@ fun TransactionSheet(
             }
 
             Row(Modifier.padding(top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
-                Text(amountText, style = PungaType.amountLg, color = if (income) colors.tertiary else colors.onSurface)
+                Text(amountText, style = PungaType.amountLg, color = if (credit) colors.tertiary else colors.onSurface)
                 Spacer(Modifier.width(6.dp))
                 Text("lei", style = PungaType.amountMd, color = colors.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
             }

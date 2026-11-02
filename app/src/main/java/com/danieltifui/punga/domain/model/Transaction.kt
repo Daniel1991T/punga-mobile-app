@@ -2,7 +2,13 @@ package com.danieltifui.punga.domain.model
 
 import java.time.LocalDate
 
-enum class TransactionType { INCOME, EXPENSE }
+// INCOME = bani primiți (salariu, încasări); EXPENSE = plăți;
+// REFUND = bani primiți înapoi pentru o plată (retur): scad din cheltuieli, nu sunt venit
+enum class TransactionType { INCOME, EXPENSE, REFUND }
+
+// Bani intrați în cont: încasări și retururi (coloana Credit din extras)
+val TransactionType.isCredit: Boolean
+    get() = this != TransactionType.EXPENSE
 
 data class Transaction(
     val date: LocalDate,

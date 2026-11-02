@@ -1,7 +1,6 @@
 package com.danieltifui.punga.domain.summary
 
 import com.danieltifui.punga.domain.model.Transaction
-import com.danieltifui.punga.domain.model.TransactionType
 import java.time.YearMonth
 
 data class MonthTotal(val month: YearMonth, val expensesMinor: Long, val hasData: Boolean)
@@ -18,7 +17,7 @@ object MonthComparison {
             val list = byMonth[month]
             MonthTotal(
                 month = month,
-                expensesMinor = list.orEmpty().filter { it.isSpending() }.sumOf { it.amount.minorUnits },
+                expensesMinor = list.orEmpty().sumOf { it.spendingMinor() },
                 hasData = list != null
             )
         }
@@ -27,9 +26,9 @@ object MonthComparison {
     // Categoriile cu cheltuieli în luna aleasă, față de luna calendaristică precedentă
     fun categoryChanges(all: List<Transaction>, selected: YearMonth): List<CategoryChange> {
         fun totals(month: YearMonth): Map<String, Long> =
-            all.filter { YearMonth.from(it.date) == month && it.isSpending() }
+            all.filter { YearMonth.from(it.date) == month && it.spendingMinor() != 0L }
                 .groupBy { it.category ?: "Altele" }
-                .mapValues { (_, list) -> list.sumOf { it.amount.minorUnits } }
+                .mapValues { (_, list) -> list.sumOf { it.spendingMinor() } }
 
         val current = totals(selected)
         val previous = totals(selected.minusMonths(1))

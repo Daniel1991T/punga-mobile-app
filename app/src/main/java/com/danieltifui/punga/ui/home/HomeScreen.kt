@@ -56,7 +56,8 @@ import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.summary.CategoryTotal
 import com.danieltifui.punga.domain.summary.SpendingSummary
 import com.danieltifui.punga.domain.summary.TRANSFERS_CATEGORY
-import com.danieltifui.punga.domain.summary.isTransferOut
+import com.danieltifui.punga.domain.summary.spendingMinor
+import com.danieltifui.punga.domain.summary.transferMinor
 import com.danieltifui.punga.ui.components.bleed
 import com.danieltifui.punga.ui.components.categoryIcon
 import com.danieltifui.punga.ui.format.formatSigned
@@ -326,7 +327,9 @@ private data class Slice(val name: String, val percent: Double, val color: Color
 
 // Maxim 11 felii: primele 10 categorii + "Altele (N)".
 @Composable
-private fun buildSlices(list: List<CategoryTotal>): List<Slice> {
+private fun buildSlices(all: List<CategoryTotal>): List<Slice> {
+    // Categoriile în care retururile depășesc plățile nu au felie
+    val list = all.filter { it.percent > 0.0 }
     val top = list.take(10).map { Slice(it.category, it.percent, categoryColor(it.category)) }
     if (list.size <= 10) return top
     val rest = list.drop(10)
@@ -455,7 +458,7 @@ private fun CategoriesCard(
 
         // Transferurile trimise: vizibile, dar în afara totalului de cheltuieli
         if (summary.transfers.minorUnits > 0) {
-            val transferTx = transactions.filter { it.isTransferOut() }.sortedByDescending { it.date }
+            val transferTx = transactions.filter { it.transferMinor() != 0L }.sortedByDescending { it.date }
             HorizontalDivider(
                 Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 color = MaterialTheme.colorScheme.outlineVariant
@@ -474,9 +477,9 @@ private fun CategoriesCard(
     }
 }
 
-// Cheltuială din categoria dată (necategorizatele intră la „Altele”)
+// Plată sau retur din categoria dată (necategorizatele intră la „Altele”)
 private fun Transaction.isSpendingIn(category: String): Boolean =
-    type == com.danieltifui.punga.domain.model.TransactionType.EXPENSE && (this.category ?: "Altele") == category
+    spendingMinor() != 0L && (this.category ?: "Altele") == category
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -517,10 +520,13 @@ private fun CategoryBlock(
     }
 
     val count = transactions.size
-    val description = if (excluded)
-        "${item.category}, ${item.total.format()} lei, nu intră în cheltuieli, $count tranzacții"
-    else
-        "${item.category}, ${item.total.format()} lei, ${percentText(item.percent)} din cheltuieli, $count tranzacții"
+    // Retururile au depășit plățile din categorie în această lună
+    val refundsOnly = item.total.minorUnits < 0
+    val description = when {
+        excluded -> "${item.category}, ${item.total.format()} lei, nu intră în cheltuieli, $count tranzacții"
+        refundsOnly -> "${item.category}, ${item.total.format()} lei, mai mult returnat decât plătit, $count tranzacții"
+        else -> "${item.category}, ${item.total.format()} lei, ${percentText(item.percent)} din cheltuieli, $count tranzacții"
+    }
 
     Column(
         Modifier.fillMaxWidth()
@@ -559,7 +565,11 @@ private fun CategoryBlock(
                     Column(horizontalAlignment = Alignment.End) {
                         Text(item.total.format(), style = PungaType.amountMd)
                         Text(
-                            if (excluded) "nu intră în total" else percentText(item.percent),
+                            when {
+                                excluded -> "nu intră în total"
+                                refundsOnly -> "retururi"
+                                else -> percentText(item.percent)
+                            },
                             style = PungaType.caption,
                             color = colors.onSurfaceVariant
                         )

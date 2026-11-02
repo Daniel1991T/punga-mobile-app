@@ -15,11 +15,27 @@ fun Transaction.isTransferOut(): Boolean =
 fun Transaction.isSpending(): Boolean =
     type == TransactionType.EXPENSE && category != TRANSFERS_CATEGORY
 
+// Contribuția la cheltuieli, cu semn: plățile adună, retururile scad din categoria lor
+fun Transaction.spendingMinor(): Long = when {
+    category == TRANSFERS_CATEGORY -> 0L
+    type == TransactionType.EXPENSE -> amount.minorUnits
+    type == TransactionType.REFUND -> -amount.minorUnits
+    else -> 0L
+}
+
+// Contribuția la transferuri, cu semn: un transfer întors scade din transferuri
+fun Transaction.transferMinor(): Long = when {
+    category != TRANSFERS_CATEGORY -> 0L
+    type == TransactionType.EXPENSE -> amount.minorUnits
+    type == TransactionType.REFUND -> -amount.minorUnits
+    else -> 0L
+}
+
 data class CategoryTotal(
     val category: String,
     val total: Money,
     val count: Int,
-    val percent: Double          // din totalul cheltuielilor (fără transferuri)
+    val percent: Double          // din totalul categoriilor pozitive; 0 dacă retururile depășesc plățile
 )
 
 data class SpendingSummary(
@@ -32,23 +48,28 @@ data class SpendingSummary(
 class SpendingSummarizer @Inject constructor() {
 
     fun summarize(transactions: List<Transaction>): SpendingSummary {
-        val spending = transactions.filter { it.isSpending() }
+        // Venituri: doar încasările; retururile nu sunt venit, ci scad din cheltuieli
         val incomeTotal = transactions
             .filter { it.type == TransactionType.INCOME }
             .fold(Money(0)) { acc, tx -> acc + tx.amount }
-        val transferTotal = transactions
-            .filter { it.isTransferOut() }
-            .fold(Money(0)) { acc, tx -> acc + tx.amount }
-        val expenseTotal = spending.fold(Money(0)) { acc, tx -> acc + tx.amount }
+        val transferTotal = Money(transactions.sumOf { it.transferMinor() })
+        val expenseTotal = Money(transactions.sumOf { it.spendingMinor() })
 
-        val byCategory = spending
+        // Plățile și retururile fiecărei categorii, cu semn
+        val totals = transactions
+            .filter { it.spendingMinor() != 0L }
             .groupBy { it.category ?: UNCATEGORIZED }
-            .map { (category, list) ->
-                val total = list.fold(Money(0)) { acc, tx -> acc + tx.amount }
+            .map { (category, list) -> Triple(category, list.sumOf { it.spendingMinor() }, list.size) }
+            .filter { it.second != 0L }
+        // Procentele se calculează din categoriile pozitive, ca donutul să însumeze 100%
+        val positiveTotal = totals.filter { it.second > 0 }.sumOf { it.second }
+
+        val byCategory = totals
+            .map { (category, total, count) ->
                 val percent =
-                    if (expenseTotal.minorUnits == 0L) 0.0
-                    else total.minorUnits * 100.0 / expenseTotal.minorUnits
-                CategoryTotal(category, total, list.size, percent)
+                    if (total <= 0L || positiveTotal == 0L) 0.0
+                    else total * 100.0 / positiveTotal
+                CategoryTotal(category, Money(total), count, percent)
             }
             .sortedByDescending { it.total.minorUnits }
 

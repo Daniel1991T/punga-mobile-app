@@ -12,6 +12,7 @@ import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul
 import com.danieltifui.punga.domain.model.Money
 import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.model.TransactionType
+import com.danieltifui.punga.domain.model.isCredit
 import com.danieltifui.punga.domain.parser.ParsedStatement
 import com.danieltifui.punga.domain.parser.StatementParser
 import com.danieltifui.punga.domain.pdf.PdfTextReader
@@ -110,12 +111,14 @@ class ImportViewModel @Inject constructor(
                 val statement = parser.parse(text)
                 val list = statement.transactions
                 val expensesCount = list.count { it.type == TransactionType.EXPENSE }
+                val incomeCount = list.count { it.type == TransactionType.INCOME }
+                val refundCount = list.count { it.type == TransactionType.REFUND }
 
                 val userRules = repository.getUserRules()
-                val categorized = list.map { categorizer.categorize(it, userRules) }
+                val categorized = inheritRefundCategories(list.map { categorizer.categorize(it, userRules) })
                 val byRules = categorized.count { it.category != null }
                 unknownMerchants = categorized
-                    .filter { it.type == TransactionType.EXPENSE && it.category == null }
+                    .filter { it.type != TransactionType.INCOME && it.category == null }
                     .map { it.merchant }.distinct().size
 
                 progress = ImportProgress(
@@ -124,7 +127,8 @@ class ImportViewModel @Inject constructor(
                         pages?.let { "$it pagini" },
                         periodText(list)?.let { "perioada $it" }
                     ).joinToString(" · ").ifEmpty { null },
-                    findDetail = "${transactionsText(list.size)} · $expensesCount cheltuieli, ${list.size - expensesCount} încasări",
+                    findDetail = "${transactionsText(list.size)} · $expensesCount cheltuieli, $incomeCount încasări" +
+                            if (refundCount > 0) ", $refundCount retururi" else "",
                     categorizeDetail = "$byRules după reguli" +
                             if (unknownMerchants > 0) " · $unknownMerchants de verificat" else ""
                 )
@@ -170,7 +174,8 @@ class ImportViewModel @Inject constructor(
     private fun buildResult(statement: ParsedStatement, added: Int): ImportResult {
         val list = statement.transactions
         val expenses = list.filter { it.type == TransactionType.EXPENSE }.fold(Money(0)) { a, t -> a + t.amount }
-        val income = list.filter { it.type == TransactionType.INCOME }.fold(Money(0)) { a, t -> a + t.amount }
+        // Încasări + retururi: tot ce a intrat în cont, ca să comparăm cu Total credit din extras
+        val income = list.filter { it.type.isCredit }.fold(Money(0)) { a, t -> a + t.amount }
         val net = income - expenses
         val opening = statement.openingBalance
         val closing = statement.closingBalance
@@ -188,6 +193,27 @@ class ImportViewModel @Inject constructor(
                 (opening + net).minorUnits == closing.minorUnits else null
         )
     }
+
+    // Un retur fără categorie o ia de la ultima plată la același comerciant,
+    // din extrasul curent sau din cele importate înainte
+    private suspend fun inheritRefundCategories(list: List<Transaction>): List<Transaction> {
+        if (list.none { it.type == TransactionType.REFUND && it.category == null }) return list
+        val known = (repository.observeTransactions().first() + list)
+            .filter { it.type == TransactionType.EXPENSE && it.category != null }
+            .sortedBy { it.date }
+            .associate { merchantKey(it.merchant) to it.category!! }   // ultima plată câștigă
+        return list.map { tx ->
+            val inherited = known[merchantKey(tx.merchant)]
+            if (tx.type == TransactionType.REFUND && tx.category == null && inherited != null)
+                tx.copy(category = inherited, categorySource = CategorySource.RULE)
+            else tx
+        }
+    }
+
+    // Primul cuvânt din numele comerciantului: „PDFE.COM* X6BD8L Sant Cugat” → „pdfe.com”.
+    // Codul de după „*” diferă de la o plată la alta, de aceea nu comparăm tot numele.
+    private fun merchantKey(merchant: String): String =
+        merchant.lowercase().split(' ', '*').firstOrNull { it.isNotBlank() } ?: merchant.lowercase()
 
     // Primii comercianți categorisiți de model în luna importată
     private suspend fun aiMerchantNames(month: YearMonth?): List<String> {
