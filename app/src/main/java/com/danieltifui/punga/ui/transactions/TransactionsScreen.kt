@@ -32,7 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul
 import com.danieltifui.punga.domain.model.Money
@@ -77,6 +77,7 @@ fun TransactionsScreen(
 ) {
     val summaryState by summaryViewModel.state.collectAsStateWithLifecycle()
     val all by viewModel.all.collectAsStateWithLifecycle()
+    val suggestion by viewModel.suggestion.collectAsStateWithLifecycle()
     val monthTx = summaryState.monthTransactions
     val colors = MaterialTheme.colorScheme
 
@@ -261,6 +262,27 @@ fun TransactionsScreen(
                 viewModel.changeCategory(openTx.id, chosen, applyToAll)
                 openId = null
             }
+        )
+    }
+
+    // Învățare din corecturi: a doua mutare a aceluiași comerciant propune o regulă
+    suggestion?.let { s ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissSuggestion(forever = false) },
+            title = { Text("Creez o regulă?") },
+            text = {
+                Text(
+                    "Ai mutat de ${s.corrections} ori „${s.keyword}” la ${s.category}. " +
+                            "Cu o regulă, plățile viitoare de la acest comerciant ajung singure acolo" +
+                            when (s.affected) {
+                                0 -> "."
+                                1 -> ", iar o tranzacție existentă se corectează acum."
+                                else -> ", iar ${transactionsText(s.affected)} existente se corectează acum."
+                            }
+                )
+            },
+            confirmButton = { TextButton(onClick = viewModel::acceptSuggestion) { Text("Creează regula") } },
+            dismissButton = { TextButton(onClick = { viewModel.dismissSuggestion(forever = true) }) { Text("Nu, mulțumesc") } }
         )
     }
 

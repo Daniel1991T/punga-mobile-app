@@ -24,6 +24,17 @@ class SettingsStore @Inject constructor(
     private val _gpuEnabled = MutableStateFlow(prefs.getBoolean(KEY_GPU, true))
     val gpuEnabled: StateFlow<Boolean> = _gpuEnabled.asStateFlow()
 
+    // Regulile sugerate pe care le-ai refuzat („cuvânt|categorie”): nu le mai propunem
+    private val _dismissedSuggestions =
+        MutableStateFlow(prefs.getStringSet(KEY_DISMISSED_SUGGESTIONS, emptySet()).orEmpty().toSet())
+    val dismissedSuggestions: StateFlow<Set<String>> = _dismissedSuggestions.asStateFlow()
+
+    fun dismissSuggestion(id: String) {
+        val next = _dismissedSuggestions.value + id
+        prefs.edit { putStringSet(KEY_DISMISSED_SUGGESTIONS, next) }
+        _dismissedSuggestions.value = next
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit { putString(KEY_THEME, mode.name) }
         _themeMode.value = mode
@@ -41,5 +52,6 @@ class SettingsStore @Inject constructor(
     private companion object {
         const val KEY_THEME = "theme_mode"
         const val KEY_GPU = "gpu_enabled"
+        const val KEY_DISMISSED_SUGGESTIONS = "dismissed_rule_suggestions"
     }
 }

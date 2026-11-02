@@ -29,10 +29,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danieltifui.punga.domain.categorization.CategoryRule
 import com.danieltifui.punga.domain.categorization.DefaultCategoryRules
+import com.danieltifui.punga.domain.categorization.RuleSuggestion
 import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.model.TransactionType
 import com.danieltifui.punga.ui.components.categoryIcon
@@ -57,6 +58,7 @@ fun RulesScreen(
 ) {
     val userRules by viewModel.userRules.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     var route by remember { mutableStateOf<Route>(Route.Categories) }
 
     val categories = remember(userRules) {
@@ -80,6 +82,9 @@ fun RulesScreen(
         when (val r = route) {
             Route.Categories -> CategoriesList(
                 categories = categories,
+                suggestions = suggestions,
+                onAcceptSuggestion = viewModel::acceptSuggestion,
+                onDismissSuggestion = viewModel::dismissSuggestion,
                 ruleCount = { rulesFor(it).size },
                 onBack = ::back,
                 onOpen = { route = Route.Category(it) },
@@ -130,6 +135,9 @@ private fun CategoryAvatar(category: String, size: Int = 40) {
 @Composable
 private fun ColumnScope.CategoriesList(
     categories: List<String>,
+    suggestions: List<RuleSuggestion>,
+    onAcceptSuggestion: (RuleSuggestion) -> Unit,
+    onDismissSuggestion: (RuleSuggestion) -> Unit,
     ruleCount: (String) -> Int,
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
@@ -139,6 +147,33 @@ private fun ColumnScope.CategoriesList(
     NavAppBar("Categorii și reguli", Icons.AutoMirrored.Rounded.ArrowBack, "Înapoi", onBack)
     Box(Modifier.weight(1f)) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp)) {
+            // Reguli învățate din corecturile tale, de confirmat
+            if (suggestions.isNotEmpty()) {
+                item {
+                    Text(
+                        "Reguli sugerate",
+                        style = PungaType.label,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                    )
+                }
+                items(suggestions, key = { it.id }) { suggestion ->
+                    SuggestionCard(
+                        suggestion = suggestion,
+                        onAccept = { onAcceptSuggestion(suggestion) },
+                        onDismiss = { onDismissSuggestion(suggestion) }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                item {
+                    Text(
+                        "Categorii",
+                        style = PungaType.label,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
+                    )
+                }
+            }
             item {
                 Card(
                     Modifier.fillMaxWidth(),
@@ -173,6 +208,40 @@ private fun ColumnScope.CategoriesList(
             icon = { Icon(Icons.Rounded.Add, null) },
             text = { Text("Regulă") }
         )
+    }
+}
+
+// Card pentru o regulă sugerată: „cuvânt” → categorie, cu Creează / Ignoră
+@Composable
+private fun SuggestionCard(suggestion: RuleSuggestion, onAccept: () -> Unit, onDismiss: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val detail = "din ${suggestion.corrections} corecturi" + when (suggestion.affected) {
+        0 -> ""
+        1 -> " · corectează o tranzacție"
+        else -> " · corectează ${transactionsText(suggestion.affected)}"
+    }
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = colors.secondaryContainer)
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CategoryAvatar(suggestion.category)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "„${suggestion.keyword}” \u2192 ${suggestion.category}",
+                        style = PungaType.body.copy(fontWeight = FontWeight.Bold),
+                        color = colors.onSecondaryContainer
+                    )
+                    Text(detail, style = PungaType.bodySm, color = colors.onSecondaryContainer)
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text("Ignoră") }
+                TextButton(onClick = onAccept) { Text("Creează regula") }
+            }
+        }
     }
 }
 
@@ -284,7 +353,7 @@ private fun ColumnScope.RuleEditor(
     val matches = remember(key, transactions) {
         if (!valid) emptyList()
         else transactions
-            .filter { it.type == TransactionType.EXPENSE && it.merchant.lowercase().contains(key) }
+            .filter { it.type != TransactionType.INCOME && it.merchant.lowercase().contains(key) }
             .sortedByDescending { it.date }
     }
     val replaces = existing.firstOrNull { it.keyword == key }

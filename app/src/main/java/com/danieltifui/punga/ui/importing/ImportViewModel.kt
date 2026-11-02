@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.danieltifui.punga.data.ai.ModelStore
 import com.danieltifui.punga.domain.categorization.CategorizeWithAi
 import com.danieltifui.punga.domain.categorization.RuleBasedCategorizer
+import com.danieltifui.punga.domain.categorization.merchantKey
 import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul exact
 import com.danieltifui.punga.domain.model.Money
 import com.danieltifui.punga.domain.model.Transaction
@@ -209,11 +210,6 @@ class ImportViewModel @Inject constructor(
             else tx
         }
     }
-
-    // Primul cuvânt din numele comerciantului: „PDFE.COM* X6BD8L Sant Cugat” → „pdfe.com”.
-    // Codul de după „*” diferă de la o plată la alta, de aceea nu comparăm tot numele.
-    private fun merchantKey(merchant: String): String =
-        merchant.lowercase().split(' ', '*').firstOrNull { it.isNotBlank() } ?: merchant.lowercase()
 
     // Primii comercianți categorisiți de model în luna importată
     private suspend fun aiMerchantNames(month: YearMonth?): List<String> {
