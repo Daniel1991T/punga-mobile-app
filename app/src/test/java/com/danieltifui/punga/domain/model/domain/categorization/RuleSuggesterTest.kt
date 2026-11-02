@@ -2,12 +2,12 @@ package com.danieltifui.punga.domain.model.domain.categorization
 
 import com.danieltifui.punga.domain.categorization.CategoryRule
 import com.danieltifui.punga.domain.categorization.RuleSuggester
+import com.danieltifui.punga.domain.categorization.merchantKey
 import com.danieltifui.punga.domain.model.CategorySource
 import com.danieltifui.punga.domain.model.Money
 import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.model.TransactionType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -94,10 +94,29 @@ class RuleSuggesterTest {
     }
 
     @Test
-    fun commonKeyword_usesWholeWordsOrCommonLetters() {
-        assertEquals("spotify", RuleSuggester.commonKeyword(listOf("SPOTIFY P1 Stockholm", "Spotify P2 Stockholm")))
-        assertEquals("kaufland ro", RuleSuggester.commonKeyword(listOf("KAUFLAND RO 123", "KAUFLAND RO 456")))
-        assertEquals("abcd", RuleSuggester.commonKeyword(listOf("ABCD*111", "ABCD*222")))
-        assertNull(RuleSuggester.commonKeyword(listOf("AB*1", "AB*2")))   // prea scurt
+    fun merchantKey_dropsChangingCodes() {
+        assertEquals("pdfe.com", merchantKey("PDFE.COM* X6BD8L Sant Cugat de ESP"))
+        assertEquals("reelshort", merchantKey("REELSHORT-394294587 SUNNYVALE USA"))
+        assertEquals("spotify", merchantKey("SPOTIFY P1234 Stockholm"))
+        assertEquals("kaufland ro", merchantKey("KAUFLAND RO 123"))
+        assertEquals("ntp*mavio bucuresti rom", merchantKey("NTP*mavio BUCURESTI ROM"))
+    }
+
+    @Test
+    fun sameCodeEveryTime_stillGivesShortKeyword() {
+        val all = listOf(
+            tx("REELSHORT-394294587 SUNNYVALE USA", subscriptions, CategorySource.USER),
+            tx("REELSHORT-394294587 SUNNYVALE USA", subscriptions, CategorySource.USER)
+        )
+        assertEquals("reelshort", RuleSuggester.suggest(all, emptyList()).single().keyword)
+    }
+
+    @Test
+    fun differentMerchantsBehindSameProcessor_areNotMerged() {
+        val all = listOf(
+            tx("NTP*mavio BUCURESTI ROM", "Mobilă", CategorySource.USER),
+            tx("NTP*emag BUCURESTI ROM", "Mobilă", CategorySource.USER)
+        )
+        assertTrue(RuleSuggester.suggest(all, emptyList()).isEmpty())
     }
 }

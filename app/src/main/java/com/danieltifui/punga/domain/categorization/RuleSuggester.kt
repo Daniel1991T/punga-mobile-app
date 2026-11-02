@@ -31,12 +31,13 @@ object RuleSuggester {
         return all
             .filter { it.categorySource == CategorySource.USER && it.type != TransactionType.INCOME && it.category != null }
             .groupBy { merchantKey(it.merchant) }
-            .mapNotNull { (_, corrected) -> suggestionFor(corrected, all, rules) }
+            .mapNotNull { (key, corrected) -> suggestionFor(key, corrected, all, rules) }
             .filter { it.id !in dismissed }
             .sortedByDescending { it.corrections }
     }
 
     private fun suggestionFor(
+        keyword: String,               // numele comerciantului fără coduri (merchantKey)
         corrected: List<Transaction>,
         all: List<Transaction>,
         rules: List<CategoryRule>
@@ -47,7 +48,7 @@ object RuleSuggester {
         // Regulile existente (ale tale sau implicite) dau deja această categorie
         if (corrected.all { categoryByRules(it.merchant, rules) == category }) return null
 
-        val keyword = commonKeyword(corrected.map { it.merchant }) ?: return null
+        if (keyword.length < MIN_KEYWORD_LENGTH) return null
         val affected = all.count {
             it.type != TransactionType.INCOME &&
                     it.categorySource != CategorySource.USER &&
@@ -60,20 +61,5 @@ object RuleSuggester {
     private fun categoryByRules(merchant: String, rules: List<CategoryRule>): String? {
         val name = merchant.lowercase()
         return rules.firstOrNull { name.contains(it.keyword) }?.category
-    }
-
-    // Partea comună de la începutul numelor, pe cuvinte întregi:
-    // „spotify p1234 stockholm” + „spotify p5678 stockholm” → „spotify”.
-    // Dacă nici primul cuvânt nu e comun („abc*111” + „abc*222”), luăm literele comune → „abc”.
-    internal fun commonKeyword(merchants: List<String>): String? {
-        val names = merchants.map { it.trim().lowercase() }
-        val words = names.map { it.split(Regex("\\s+")) }
-        val commonWords = words.first().indices
-            .takeWhile { i -> words.all { it.size > i && it[i] == words.first()[i] } }
-            .map { words.first()[it] }
-        val raw = if (commonWords.isNotEmpty()) commonWords.joinToString(" ")
-        else names.reduce { acc, name -> acc.commonPrefixWith(name) }
-        val keyword = raw.trimEnd { !it.isLetterOrDigit() }
-        return keyword.takeIf { it.length >= MIN_KEYWORD_LENGTH }
     }
 }
