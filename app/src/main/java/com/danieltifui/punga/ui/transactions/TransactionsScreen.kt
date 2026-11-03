@@ -127,7 +127,8 @@ fun TransactionsScreen(
                     (typeFilter == TypeFilter.INCOME && tx.type == TransactionType.INCOME)) &&
                     (activeCategory == null || categoryOf(tx) == activeCategory) &&
                     (!aiOnly || tx.categorySource == CategorySource.AI) &&
-                    (q.isEmpty() || tx.merchant.contains(q, ignoreCase = true) || tx.amount.format().contains(q))
+                    (q.isEmpty() || tx.merchant.contains(q, ignoreCase = true) || tx.amount.format().contains(q) ||
+                            tx.note?.contains(q, ignoreCase = true) == true)
         }
             .sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.id })
             .groupBy { it.date }
@@ -258,8 +259,8 @@ fun TransactionsScreen(
             suggested = categoriesInMonth,
             sameMerchantCount = sameMerchantCount,
             onDismiss = { openId = null },
-            onConfirm = { chosen, applyToAll ->
-                viewModel.changeCategory(openTx.id, chosen, applyToAll)
+            onConfirm = { chosen, applyToAll, note ->
+                viewModel.save(openTx, chosen, applyToAll, note)
                 openId = null
             }
         )
@@ -417,7 +418,8 @@ private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = "${tx.merchant}, $label, $amountText lei" +
-                        if (isAi) ", categorisită de AI, de verificat" else ""
+                        (if (isAi) ", categorisită de AI, de verificat" else "") +
+                        (tx.note?.let { ", notă: $it" } ?: "")
             }
             .heightIn(min = 72.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -439,6 +441,11 @@ private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                     AiBadge()
                 }
+            }
+            // Nota ta, pe un rând, sub etichetă
+            tx.note?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, style = PungaType.bodySm, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Column(horizontalAlignment = Alignment.End) {

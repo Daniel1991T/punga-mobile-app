@@ -14,7 +14,8 @@ fun Transaction.toEntity() = TransactionEntity(
     merchant = merchant,
     operationId = operationId,
     category = category,
-    categorySource = categorySource?.name
+    categorySource = categorySource?.name,
+    note = note
 )
 
 fun TransactionEntity.toDomain() = Transaction(
@@ -25,5 +26,6 @@ fun TransactionEntity.toDomain() = Transaction(
     operationId = operationId,
     category = category,
     categorySource = categorySource?.let { CategorySource.valueOf(it) },
+    note = note,
     id = id
 )

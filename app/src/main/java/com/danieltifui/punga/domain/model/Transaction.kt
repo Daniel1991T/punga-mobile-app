@@ -18,5 +18,6 @@ data class Transaction(
     val operationId: String?,
     val category: String? = null,              // null = încă necategorizată
     val categorySource: CategorySource? = null,
+    val note: String? = null,                  // notă scrisă de utilizator; null = fără notă
     val id: Long = 0
 )

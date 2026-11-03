@@ -41,7 +41,7 @@ fun TransactionSheet(
     suggested: List<String>,          // categoriile cele mai folosite în lună
     sameMerchantCount: Int,           // câte tranzacții ar afecta regula
     onDismiss: () -> Unit,
-    onConfirm: (category: String, applyToAll: Boolean) -> Unit
+    onConfirm: (category: String, applyToAll: Boolean, note: String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val income = tx.type == TransactionType.INCOME
@@ -52,6 +52,7 @@ fun TransactionSheet(
     // Pornit implicit când corectezi un comerciant categorisit de AI
     var applyToAll by remember(tx.id) { mutableStateOf(isAi) }
     var showAll by remember(tx.id) { mutableStateOf(false) }
+    var note by remember(tx.id) { mutableStateOf(tx.note.orEmpty()) }
 
     val allCategories = remember { DefaultCategoryRules.categories }   // vezi nota de după cod
     val shortList = remember(tx.id, suggested) { (listOf(current) + suggested).distinct().take(6) }
@@ -110,6 +111,17 @@ fun TransactionSheet(
                 Text(tx.merchant, style = mono)
                 tx.operationId?.let { Text(it, style = mono, color = colors.onSurfaceVariant) }
             }
+
+            // Nota ta: ce a fost, pentru cine, orice vrei să-ți amintești
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it.take(NOTE_MAX_LENGTH) },
+                label = { Text("Notă") },
+                placeholder = { Text("de exemplu: cadou, garanție 2 ani") },
+                maxLines = 3,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+            )
 
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
@@ -212,15 +224,16 @@ fun TransactionSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss) { Text(if (income) "Închide" else "Anulează") }
-                if (!income) {
-                    Button(onClick = { onConfirm(selected, applyToAll) }, modifier = Modifier.height(48.dp)) {
-                        Icon(Icons.Rounded.Check, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Confirmă")
-                    }
+                TextButton(onClick = onDismiss) { Text("Anulează") }
+                // La încasări se salvează doar nota; la plăți, nota și categoria
+                Button(onClick = { onConfirm(selected, applyToAll, note) }, modifier = Modifier.height(48.dp)) {
+                    Icon(Icons.Rounded.Check, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (income) "Salvează" else "Confirmă")
                 }
             }
         }
     }
 }
+
+private const val NOTE_MAX_LENGTH = 200

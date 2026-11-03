@@ -6,7 +6,7 @@ import com.danieltifui.punga.domain.model.Transaction
 object TransactionCsv {
     fun build(items: List<Transaction>): String {
         val sb = StringBuilder("\uFEFF")
-        sb.append("data,tip,suma,moneda,comerciant,categorie,sursa_categorie,operatiune\n")
+        sb.append("data,tip,suma,moneda,comerciant,categorie,sursa_categorie,operatiune,nota\n")
         items.sortedBy { it.date }.forEach { tx ->
             val m = kotlin.math.abs(tx.amount.minorUnits)
             val fields = listOf(
@@ -17,7 +17,8 @@ object TransactionCsv {
                 tx.merchant,
                 tx.category.orEmpty(),
                 tx.categorySource?.name.orEmpty(),
-                tx.operationId.orEmpty()
+                tx.operationId.orEmpty(),
+                tx.note.orEmpty()
             )
             sb.append(fields.joinToString(",") { escape(it) }).append('\n')
         }

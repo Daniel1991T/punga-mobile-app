@@ -25,5 +25,6 @@ data class TransactionEntity(
     val merchant: String,
     val operationId: String?,
     val category: String?,
-    val categorySource: String?
+    val categorySource: String?,
+    val note: String? = null       // din v4
 )

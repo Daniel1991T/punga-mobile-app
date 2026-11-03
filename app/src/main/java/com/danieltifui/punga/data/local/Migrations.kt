@@ -22,14 +22,10 @@ object Migrations {
         }
     }
 
-    // v3 -> v4: cheia de deduplicare devine compusă
+    // v3 -> v4: nota utilizatorului pe tranzacție. Tranzacțiile existente rămân fără notă (NULL).
     val V3_TO_V4 = object : Migration(3, 4) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL("DROP INDEX IF EXISTS index_transactions_operationId")
-            db.execSQL(
-                "CREATE UNIQUE INDEX IF NOT EXISTS index_transactions_dedupe " +
-                        "ON transactions (operationId, epochDay, type, amountMinor, merchant)"
-            )
+            db.execSQL("ALTER TABLE transactions ADD COLUMN note TEXT")
         }
     }
 }

@@ -15,6 +15,9 @@ interface TransactionRepository {
     // applyToAll: salvează o regulă și corectează toate tranzacțiile cu același comerciant.
     suspend fun setCategory(id: Long, category: String, applyToAll: Boolean)
 
+    // Nota utilizatorului; null o șterge
+    suspend fun setNote(id: Long, note: String?)
+
     suspend fun getUserRules(): List<CategoryRule>
 
     suspend fun getUncategorizedMerchants(): List<String>

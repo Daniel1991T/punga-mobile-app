@@ -36,6 +36,7 @@ object BackupJson {
                     .put("operationId", tx.operationId ?: JSONObject.NULL)
                     .put("category", tx.category ?: JSONObject.NULL)
                     .put("categorySource", tx.categorySource ?: JSONObject.NULL)
+                    .put("note", tx.note ?: JSONObject.NULL)
             )
         }
         val rules = JSONArray()
@@ -78,7 +79,8 @@ object BackupJson {
                 merchant = o.getString("merchant"),
                 operationId = o.stringOrNull("operationId"),
                 category = o.stringOrNull("category"),
-                categorySource = o.stringOrNull("categorySource")?.let { CategorySource.valueOf(it).name }
+                categorySource = o.stringOrNull("categorySource")?.let { CategorySource.valueOf(it).name },
+                note = o.stringOrNull("note")
             )
         }
         val rules = root.getJSONArray("userRules").objects().map {

@@ -42,6 +42,10 @@ class RoomTransactionRepository @Inject constructor(
             .forEach { dao.updateCategory(it.id, category, user) }
     }
 
+    override suspend fun setNote(id: Long, note: String?) {
+        dao.updateNote(id, note)
+    }
+
     override suspend fun getUserRules(): List<CategoryRule> =
         userRuleDao.getAll().map { CategoryRule(it.keyword, it.category) }
 
