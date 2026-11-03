@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,6 +38,7 @@ import com.danieltifui.punga.ui.theme.PungaType
 
 @Composable
 fun SettingsScreen(
+    onOpenRules: () -> Unit,
     modifier: Modifier = Modifier,
     aiViewModel: AiViewModel = hiltViewModel(),
     viewModel: SettingsViewModel = hiltViewModel()
@@ -125,6 +127,18 @@ fun SettingsScreen(
             }
             ai.testLines.forEach {
                 Text(it, style = PungaType.bodySm, modifier = Modifier.padding(top = 4.dp, start = 4.dp))
+            }
+
+            // ---------- Categorii ----------
+            SectionTitle("Categorii")
+            SettingsCard {
+                SettingsRow(
+                    icon = Icons.Rounded.Tune, tint = colors.primary,
+                    title = "Categorii și reguli",
+                    subtitle = "Regulile tale, cele implicite și cele sugerate",
+                    onClick = onOpenRules,
+                    trailing = { Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant) }
+                )
             }
 
             // ---------- Date ----------

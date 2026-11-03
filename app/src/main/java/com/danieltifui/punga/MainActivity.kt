@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
                                 onInitialReviewConsumed = { pendingReview = false }
                             )
                             Destination.Comparison -> ComparisonScreen()
-                            Destination.Settings -> SettingsScreen()
+                            Destination.Settings -> SettingsScreen(onOpenRules = { rulesOpen = true })
                         }
                     }
                 }
