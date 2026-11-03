@@ -21,4 +21,11 @@ interface UserRuleDao {
 
     @Query("DELETE FROM user_rules WHERE keyword = :keyword")
     suspend fun delete(keyword: String)
+
+    // Pentru restaurarea din backup
+    @Query("DELETE FROM user_rules")
+    suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(rules: List<UserRuleEntity>)
 }

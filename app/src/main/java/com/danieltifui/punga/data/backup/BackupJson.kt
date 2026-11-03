@@ -1,0 +1,97 @@
+package com.danieltifui.punga.data.backup
+
+import com.danieltifui.punga.data.local.TransactionEntity
+import com.danieltifui.punga.data.local.UserRuleEntity
+import com.danieltifui.punga.domain.model.CategorySource
+import com.danieltifui.punga.domain.model.TransactionType
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+// Tot ce intră într-un backup: tranzacțiile, regulile tale și sugestiile refuzate
+data class BackupData(
+    val transactions: List<TransactionEntity>,
+    val userRules: List<UserRuleEntity>,
+    val dismissedSuggestions: Set<String>
+)
+
+// Fișierul de backup e JSON lizibil, independent de structura bazei de date:
+// se poate restaura și după ce schimbăm tabelele într-o versiune viitoare.
+object BackupJson {
+
+    private const val FORMAT = "punga-backup"
+    private const val VERSION = 1
+
+    fun write(data: BackupData, createdAt: LocalDateTime = LocalDateTime.now()): String {
+        val transactions = JSONArray()
+        data.transactions.forEach { tx ->
+            transactions.put(
+                JSONObject()
+                    .put("date", LocalDate.ofEpochDay(tx.epochDay).toString())
+                    .put("type", tx.type)
+                    .put("amountMinor", tx.amountMinor)
+                    .put("currency", tx.currency)
+                    .put("merchant", tx.merchant)
+                    .put("operationId", tx.operationId ?: JSONObject.NULL)
+                    .put("category", tx.category ?: JSONObject.NULL)
+                    .put("categorySource", tx.categorySource ?: JSONObject.NULL)
+            )
+        }
+        val rules = JSONArray()
+        data.userRules.forEach { rules.put(JSONObject().put("keyword", it.keyword).put("category", it.category)) }
+
+        return JSONObject()
+            .put("format", FORMAT)
+            .put("version", VERSION)
+            .put("createdAt", createdAt.toString())
+            .put("transactions", transactions)
+            .put("userRules", rules)
+            .put("dismissedSuggestions", JSONArray(data.dismissedSuggestions.sorted()))
+            .toString(2)
+    }
+
+    // Aruncă IllegalArgumentException cu un mesaj pe înțeles dacă fișierul nu e un backup Pungă valid
+    fun read(text: String): BackupData {
+        val root = runCatching { JSONObject(text) }
+            .getOrElse { throw IllegalArgumentException("Fișierul nu e un backup Pungă.") }
+        require(root.optString("format") == FORMAT) { "Fișierul nu e un backup Pungă." }
+        require(root.optInt("version") in 1..VERSION) {
+            "Backup-ul e făcut cu o versiune mai nouă a aplicației. Actualizează Pungă și încearcă din nou."
+        }
+
+        // Orice câmp lipsă sau greșit înseamnă fișier stricat: nu restaurăm nimic din el
+        return try {
+            parse(root)
+        } catch (e: Exception) {
+            throw IllegalArgumentException("Fișierul de backup e incomplet sau stricat.", e)
+        }
+    }
+
+    private fun parse(root: JSONObject): BackupData {
+        val transactions = root.getJSONArray("transactions").objects().map { o ->
+            TransactionEntity(
+                epochDay = LocalDate.parse(o.getString("date")).toEpochDay(),
+                type = TransactionType.valueOf(o.getString("type")).name,
+                amountMinor = o.getLong("amountMinor"),
+                currency = o.getString("currency"),
+                merchant = o.getString("merchant"),
+                operationId = o.stringOrNull("operationId"),
+                category = o.stringOrNull("category"),
+                categorySource = o.stringOrNull("categorySource")?.let { CategorySource.valueOf(it).name }
+            )
+        }
+        val rules = root.getJSONArray("userRules").objects().map {
+            UserRuleEntity(it.getString("keyword"), it.getString("category"))
+        }
+        val dismissed = root.optJSONArray("dismissedSuggestions")
+            ?.let { array -> (0 until array.length()).map { array.getString(it) }.toSet() }
+            .orEmpty()
+        return BackupData(transactions, rules, dismissed)
+    }
+
+    private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+
+    private fun JSONObject.stringOrNull(key: String): String? =
+        if (!has(key) || isNull(key)) null else getString(key)
+}

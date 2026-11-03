@@ -1,0 +1,63 @@
+package com.danieltifui.punga.data.backup
+
+import com.danieltifui.punga.data.local.TransactionEntity
+import com.danieltifui.punga.data.local.UserRuleEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.time.LocalDate
+
+class BackupJsonTest {
+
+    private val data = BackupData(
+        transactions = listOf(
+            TransactionEntity(
+                id = 7, epochDay = LocalDate.of(2026, 10, 22).toEpochDay(), type = "REFUND",
+                amountMinor = 14900, currency = "RON", merchant = "PDFE.COM* X6BD8L Sant Cugat",
+                operationId = "OP 9959384/90931", category = "Abonamente și servicii digitale", categorySource = "RULE"
+            ),
+            TransactionEntity(
+                id = 8, epochDay = LocalDate.of(2026, 10, 23).toEpochDay(), type = "EXPENSE",
+                amountMinor = 1000, currency = "RON", merchant = "Magazin \"Ion\"",
+                operationId = null, category = null, categorySource = null
+            )
+        ),
+        userRules = listOf(UserRuleEntity("reelshort", "Abonamente și servicii digitale")),
+        dismissedSuggestions = setOf("ntp|Mobilă")
+    )
+
+    @Test
+    fun writeThenRead_keepsEverythingExceptIds() {
+        val restored = BackupJson.read(BackupJson.write(data))
+
+        // Id-urile se generează din nou la restaurare
+        assertEquals(data.transactions.map { it.copy(id = 0) }, restored.transactions)
+        assertEquals(data.userRules, restored.userRules)
+        assertEquals(data.dismissedSuggestions, restored.dismissedSuggestions)
+    }
+
+    @Test
+    fun otherJson_isRejected() {
+        val error = assertThrows(IllegalArgumentException::class.java) { BackupJson.read("""{"a": 1}""") }
+        assertEquals("Fișierul nu e un backup Pungă.", error.message)
+    }
+
+    @Test
+    fun notJsonAtAll_isRejected() {
+        assertThrows(IllegalArgumentException::class.java) { BackupJson.read("data,tip,suma") }
+    }
+
+    @Test
+    fun newerVersion_isRejected() {
+        val newer = BackupJson.write(data).replace("\"version\": 1", "\"version\": 2")
+        val error = assertThrows(IllegalArgumentException::class.java) { BackupJson.read(newer) }
+        assertEquals(true, error.message!!.contains("versiune mai nouă"))
+    }
+
+    @Test
+    fun brokenTransaction_isRejectedWithoutPartialData() {
+        val broken = BackupJson.write(data).replace("\"REFUND\"", "\"CEVA\"")
+        val error = assertThrows(IllegalArgumentException::class.java) { BackupJson.read(broken) }
+        assertEquals("Fișierul de backup e incomplet sau stricat.", error.message)
+    }
+}

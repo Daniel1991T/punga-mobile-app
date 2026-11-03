@@ -1,5 +1,6 @@
 package com.danieltifui.punga.ui.settings
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -10,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteForever
@@ -18,6 +20,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.*
@@ -35,6 +38,7 @@ import com.danieltifui.punga.data.settings.ThemeMode
 import com.danieltifui.punga.ui.ai.AiViewModel
 import com.danieltifui.punga.ui.format.sizeText
 import com.danieltifui.punga.ui.theme.PungaType
+import java.time.LocalDate
 
 @Composable
 fun SettingsScreen(
@@ -50,12 +54,20 @@ fun SettingsScreen(
     val dataMessage by viewModel.message.collectAsStateWithLifecycle()
     var confirmDeleteModel by remember { mutableStateOf(false) }
     var confirmDeleteData by remember { mutableStateOf(false) }
+    var restoreUri by remember { mutableStateOf<Uri?>(null) }      // fișierul ales, de confirmat
 
     val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) aiViewModel.installModel(uri)
     }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) viewModel.exportCsv(uri)
+    }
+
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) viewModel.exportBackup(uri)
+    }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreUri = uri
     }
 
     Column(modifier.fillMaxSize()) {
@@ -145,6 +157,23 @@ fun SettingsScreen(
             SectionTitle("Date")
             SettingsCard {
                 SettingsRow(
+                    icon = Icons.Rounded.Backup, tint = colors.primary,
+                    title = "Salvează backup",
+                    subtitle = "Tranzacții, reguli și setări, într-un fișier ales de tine",
+                    onClick = { backupPicker.launch("punga-backup-${LocalDate.now()}.json") },
+                    trailing = { Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant) }
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.Restore, tint = colors.primary,
+                    title = "Restaurează din backup",
+                    subtitle = "Înlocuiește datele actuale cu cele din fișier",
+                    // Unele aplicații de fișiere nu recunosc .json, de aceea acceptăm și tipurile generice
+                    onClick = { restorePicker.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    trailing = { Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant) }
+                )
+                RowDivider()
+                SettingsRow(
                     icon = Icons.Rounded.Download, tint = colors.primary,
                     title = "Exportă CSV",
                     subtitle = "Toate tranzacțiile, cu categorii",
@@ -196,6 +225,18 @@ fun SettingsScreen(
                 Text("Pungă nu are cont, server sau reclame", style = PungaType.caption, color = colors.onSurfaceVariant)
             }
         }
+    }
+
+    restoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Restaurezi din backup?") },
+            text = { Text("Toate tranzacțiile și regulile actuale se înlocuiesc cu cele din fișier. Modelul AI rămâne instalat.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.restoreBackup(uri); restoreUri = null }) { Text("Restaurează") }
+            },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Anulează") } }
+        )
     }
 
     if (confirmDeleteModel) {

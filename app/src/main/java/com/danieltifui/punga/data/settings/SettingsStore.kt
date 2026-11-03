@@ -35,6 +35,12 @@ class SettingsStore @Inject constructor(
         _dismissedSuggestions.value = next
     }
 
+    // La restaurarea din backup: lista refuzată vine din fișier
+    fun setDismissedSuggestions(ids: Set<String>) {
+        prefs.edit { putStringSet(KEY_DISMISSED_SUGGESTIONS, ids) }
+        _dismissedSuggestions.value = ids
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit { putString(KEY_THEME, mode.name) }
         _themeMode.value = mode

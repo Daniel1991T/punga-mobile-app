@@ -36,4 +36,8 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE epochDay BETWEEN :fromDay AND :toDay")
     suspend fun deleteBetween(fromDay: Long, toDay: Long)
+
+    // Pentru restaurarea din backup
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
 }

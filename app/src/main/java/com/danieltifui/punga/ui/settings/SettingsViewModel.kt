@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danieltifui.punga.data.backup.BackupManager
 import com.danieltifui.punga.data.export.TransactionCsv
 import com.danieltifui.punga.data.local.PungaDatabase
 import com.danieltifui.punga.data.settings.SettingsStore
@@ -26,7 +27,8 @@ class SettingsViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val settings: SettingsStore,
     private val repository: TransactionRepository,
-    private val database: PungaDatabase
+    private val database: PungaDatabase,
+    private val backup: BackupManager
 ) : ViewModel() {
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
@@ -55,6 +57,31 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun exportBackup(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val s = backup.export(uri)
+                _message.value = "Backup salvat: ${s.transactions} tranzacții și ${s.rules} reguli."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _message.value = "Backup-ul a eșuat: ${e.message}"
+            }
+        }
+    }
+
+    fun restoreBackup(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val s = backup.restore(uri)
+                _message.value = "Am restaurat ${s.transactions} tranzacții și ${s.rules} reguli."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _message.value = "Restaurarea a eșuat: ${e.message} Datele tale au rămas neschimbate."
+            }
+        }
+    }
     // Șterge tranzacțiile și regulile tale. Modelul AI rămâne.
     fun deleteAllData() {
         viewModelScope.launch {
