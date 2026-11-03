@@ -35,6 +35,21 @@ class SettingsStore @Inject constructor(
         _dismissedSuggestions.value = next
     }
 
+    // Plățile recurente marcate „Nu e abonament” (cheia comerciantului): nu le mai arătăm
+    private val _hiddenSubscriptions =
+        MutableStateFlow(prefs.getStringSet(KEY_HIDDEN_SUBSCRIPTIONS, emptySet()).orEmpty().toSet())
+    val hiddenSubscriptions: StateFlow<Set<String>> = _hiddenSubscriptions.asStateFlow()
+
+    fun hideSubscription(key: String) = setHiddenSubscriptions(_hiddenSubscriptions.value + key)
+
+    fun showSubscription(key: String) = setHiddenSubscriptions(_hiddenSubscriptions.value - key)
+
+    // Folosită și la restaurarea din backup
+    fun setHiddenSubscriptions(keys: Set<String>) {
+        prefs.edit { putStringSet(KEY_HIDDEN_SUBSCRIPTIONS, keys) }
+        _hiddenSubscriptions.value = keys
+    }
+
     // La restaurarea din backup: lista refuzată vine din fișier
     fun setDismissedSuggestions(ids: Set<String>) {
         prefs.edit { putStringSet(KEY_DISMISSED_SUGGESTIONS, ids) }
@@ -59,5 +74,6 @@ class SettingsStore @Inject constructor(
         const val KEY_THEME = "theme_mode"
         const val KEY_GPU = "gpu_enabled"
         const val KEY_DISMISSED_SUGGESTIONS = "dismissed_rule_suggestions"
+        const val KEY_HIDDEN_SUBSCRIPTIONS = "hidden_subscriptions"
     }
 }

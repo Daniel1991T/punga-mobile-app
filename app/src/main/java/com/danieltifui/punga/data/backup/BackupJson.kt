@@ -13,7 +13,8 @@ import java.time.LocalDateTime
 data class BackupData(
     val transactions: List<TransactionEntity>,
     val userRules: List<UserRuleEntity>,
-    val dismissedSuggestions: Set<String>
+    val dismissedSuggestions: Set<String>,
+    val hiddenSubscriptions: Set<String> = emptySet()
 )
 
 // Fișierul de backup e JSON lizibil, independent de structura bazei de date:
@@ -49,6 +50,7 @@ object BackupJson {
             .put("transactions", transactions)
             .put("userRules", rules)
             .put("dismissedSuggestions", JSONArray(data.dismissedSuggestions.sorted()))
+            .put("hiddenSubscriptions", JSONArray(data.hiddenSubscriptions.sorted()))
             .toString(2)
     }
 
@@ -86,13 +88,19 @@ object BackupJson {
         val rules = root.getJSONArray("userRules").objects().map {
             UserRuleEntity(it.getString("keyword"), it.getString("category"))
         }
-        val dismissed = root.optJSONArray("dismissedSuggestions")
-            ?.let { array -> (0 until array.length()).map { array.getString(it) }.toSet() }
-            .orEmpty()
-        return BackupData(transactions, rules, dismissed)
+        return BackupData(
+            transactions = transactions,
+            userRules = rules,
+            dismissedSuggestions = root.stringSet("dismissedSuggestions"),
+            hiddenSubscriptions = root.stringSet("hiddenSubscriptions")   // lipsește în backup-urile vechi
+        )
     }
 
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+
+    // O listă de texte opțională: lipsă = mulțime goală
+    private fun JSONObject.stringSet(key: String): Set<String> =
+        optJSONArray(key)?.let { array -> (0 until array.length()).map { array.getString(it) }.toSet() }.orEmpty()
 
     private fun JSONObject.stringOrNull(key: String): String? =
         if (!has(key) || isNull(key)) null else getString(key)

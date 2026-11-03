@@ -30,7 +30,8 @@ class BackupManager @Inject constructor(
         val data = BackupData(
             transactions = transactionDao.getAll(),
             userRules = userRuleDao.getAll(),
-            dismissedSuggestions = settings.dismissedSuggestions.value
+            dismissedSuggestions = settings.dismissedSuggestions.value,
+            hiddenSubscriptions = settings.hiddenSubscriptions.value
         )
         val out = context.contentResolver.openOutputStream(uri) ?: error("Nu pot scrie fișierul.")
         out.use { it.write(BackupJson.write(data).toByteArray(Charsets.UTF_8)) }
@@ -51,6 +52,7 @@ class BackupManager @Inject constructor(
             userRuleDao.insertAll(data.userRules)
         }
         settings.setDismissedSuggestions(data.dismissedSuggestions)
+        settings.setHiddenSubscriptions(data.hiddenSubscriptions)
         BackupSummary(data.transactions.size, data.userRules.size)
     }
 }

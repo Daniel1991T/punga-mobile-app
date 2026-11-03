@@ -9,10 +9,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +46,7 @@ fun SubscriptionsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
+    var toHide by remember { mutableStateOf<Subscription?>(null) }    // plata de confirmat
     BackHandler(onBack = onBack)
 
     Column(modifier.fillMaxSize()) {
@@ -59,7 +65,7 @@ fun SubscriptionsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (state.items.isEmpty()) {
+            if (state.items.isEmpty() && state.hidden.isEmpty()) {
                 Text(
                     "Nu am găsit încă plăți recurente. Apar după ce ai importat cel puțin două luni.",
                     style = PungaType.body, color = colors.onSurfaceVariant,
@@ -114,12 +120,17 @@ fun SubscriptionsScreen(
                 colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLowest),
                 border = BorderStroke(1.dp, colors.outlineVariant)
             ) {
-                Column(Modifier.padding(horizontal = 16.dp)) {
+                Column(Modifier.padding(start = 16.dp, end = 4.dp)) {
                     state.items.forEachIndexed { index, item ->
                         if (index > 0) HorizontalDivider(color = colors.outlineVariant)
-                        SubscriptionRow(item)
+                        SubscriptionRow(item, onHide = { toHide = item })
                     }
                 }
+            }
+
+            // Cele ascunse de tine: se pot readuce oricând
+            if (state.hidden.isNotEmpty()) {
+                HiddenSubscriptions(state.hidden, onShow = viewModel::show)
             }
 
             Text(
@@ -128,10 +139,29 @@ fun SubscriptionsScreen(
             )
         }
     }
+
+    // Confirmare înainte să scoatem plata din abonamente
+    toHide?.let { item ->
+        AlertDialog(
+            onDismissRequest = { toHide = null },
+            icon = { Icon(Icons.Rounded.EventBusy, null) },
+            title = { Text("Nu e abonament?") },
+            text = {
+                Text(
+                    "„${item.name}” nu mai apare în abonamente și nu mai intră în totalul lunar. " +
+                            "Tranzacțiile rămân neschimbate, iar plata o poți readuce oricând din lista de jos."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.hide(item); toHide = null }) { Text("Nu e abonament") }
+            },
+            dismissButton = { TextButton(onClick = { toHide = null }) { Text("Anulează") } }
+        )
+    }
 }
 
 @Composable
-private fun SubscriptionRow(item: Subscription) {
+private fun SubscriptionRow(item: Subscription, onHide: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val tint = categoryColor(item.category ?: "Altele")
     val last = item.lastDate.format(DateTimeFormatter.ofPattern("d MMM", ro))
@@ -164,6 +194,36 @@ private fun SubscriptionRow(item: Subscription) {
             }
         }
         Text(item.amount.format(), style = PungaType.amountRow)
+        // „Nu e abonament”: îl scoate din listă și din total
+        IconButton(onClick = onHide, modifier = Modifier.offset(y = (-8).dp)) {
+            Icon(Icons.Rounded.EventBusy, contentDescription = "Nu e abonament: ${item.name}", tint = colors.onSurfaceVariant)
+        }
+    }
+}
+
+// Lista plăților marcate „Nu e abonament”, restrânsă implicit
+@Composable
+private fun HiddenSubscriptions(items: List<Subscription>, onShow: (Subscription) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column {
+        TextButton(onClick = { open = !open }) {
+            Text(if (open) "Ascunde lista" else "Marcate „Nu e abonament” (${items.size})")
+        }
+        if (open) {
+            items.forEach { item ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.name, style = PungaType.body)
+                        Text("${item.amount.format()} lei", style = PungaType.bodySm, color = colors.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { onShow(item) }) { Text("Arată din nou") }
+                }
+            }
+        }
     }
 }
 

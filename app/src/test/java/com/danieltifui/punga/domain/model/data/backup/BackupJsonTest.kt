@@ -1,5 +1,7 @@
-package com.danieltifui.punga.data.backup
+package com.danieltifui.punga.domain.model.data.backup
 
+import com.danieltifui.punga.data.backup.BackupData
+import com.danieltifui.punga.data.backup.BackupJson
 import com.danieltifui.punga.data.local.TransactionEntity
 import com.danieltifui.punga.data.local.UserRuleEntity
 import org.junit.Assert.assertEquals
@@ -12,9 +14,15 @@ class BackupJsonTest {
     private val data = BackupData(
         transactions = listOf(
             TransactionEntity(
-                id = 7, epochDay = LocalDate.of(2026, 10, 22).toEpochDay(), type = "REFUND",
-                amountMinor = 14900, currency = "RON", merchant = "PDFE.COM* X6BD8L Sant Cugat",
-                operationId = "OP 9959384/90931", category = "Abonamente și servicii digitale", categorySource = "RULE"
+                id = 7,
+                epochDay = LocalDate.of(2026, 10, 22).toEpochDay(),
+                type = "REFUND",
+                amountMinor = 14900,
+                currency = "RON",
+                merchant = "PDFE.COM* X6BD8L Sant Cugat",
+                operationId = "OP 9959384/90931",
+                category = "Abonamente și servicii digitale",
+                categorySource = "RULE"
             ),
             TransactionEntity(
                 id = 8, epochDay = LocalDate.of(2026, 10, 23).toEpochDay(), type = "EXPENSE",
@@ -23,7 +31,8 @@ class BackupJsonTest {
             )
         ),
         userRules = listOf(UserRuleEntity("reelshort", "Abonamente și servicii digitale")),
-        dismissedSuggestions = setOf("ntp|Mobilă")
+        dismissedSuggestions = setOf("ntp|Mobilă"),
+        hiddenSubscriptions = setOf("omv petrom")
     )
 
     @Test
@@ -34,6 +43,13 @@ class BackupJsonTest {
         assertEquals(data.transactions.map { it.copy(id = 0) }, restored.transactions)
         assertEquals(data.userRules, restored.userRules)
         assertEquals(data.dismissedSuggestions, restored.dismissedSuggestions)
+        assertEquals(data.hiddenSubscriptions, restored.hiddenSubscriptions)
+    }
+
+    @Test
+    fun oldBackupWithoutHiddenSubscriptions_stillRestores() {
+        val old = BackupJson.write(data).replace("\"hiddenSubscriptions\"", "\"ignored\"")
+        assertEquals(emptySet<String>(), BackupJson.read(old).hiddenSubscriptions)
     }
 
     @Test

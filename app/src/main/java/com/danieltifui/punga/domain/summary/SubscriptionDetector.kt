@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 data class Subscription(
+    val key: String,               // cheia comerciantului („google youtubepremium”): stabilă între luni
     val name: String,
     val category: String?,
     val amount: Money,             // ultima plată
@@ -79,6 +80,7 @@ object SubscriptionDetector {
         if (ChronoUnit.DAYS.between(last.date, lastDataDate) > ACTIVE_DAYS) return null
 
         return Subscription(
+            key = key,
             name = key.split(" ").joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } },
             category = last.category,
             amount = last.amount,
