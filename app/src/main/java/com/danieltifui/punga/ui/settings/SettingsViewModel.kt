@@ -37,6 +37,10 @@ class SettingsViewModel @Inject constructor(
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
     val gpuEnabled: StateFlow<Boolean> = settings.gpuEnabled
+    val lockEnabled: StateFlow<Boolean> = settings.lockEnabled
+
+    // Oprirea nu cere amprenta (ești deja în aplicație); pornirea o cere, în MainActivity
+    fun disableLock() = settings.setLockEnabled(false)
 
     // Câte luni au textul extrasului păstrat
     val statementCount: StateFlow<Int> = repository.observeStatementCount()

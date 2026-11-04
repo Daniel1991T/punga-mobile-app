@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -46,6 +47,8 @@ import java.time.LocalDate
 fun SettingsScreen(
     onOpenRules: () -> Unit,
     onOpenTags: () -> Unit,
+    lockAvailable: Boolean,              // telefonul are amprentă, față sau PIN
+    onEnableLock: () -> Unit,            // cere amprenta, apoi pornește blocarea
     modifier: Modifier = Modifier,
     aiViewModel: AiViewModel = hiltViewModel(),
     viewModel: SettingsViewModel = hiltViewModel()
@@ -55,6 +58,7 @@ fun SettingsScreen(
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val gpu by viewModel.gpuEnabled.collectAsStateWithLifecycle()
     val dataMessage by viewModel.message.collectAsStateWithLifecycle()
+    val lockEnabled by viewModel.lockEnabled.collectAsStateWithLifecycle()
     val statementCount by viewModel.statementCount.collectAsStateWithLifecycle()
     val reprocessing by viewModel.reprocessing.collectAsStateWithLifecycle()
     var confirmReprocess by remember { mutableStateOf(false) }
@@ -224,6 +228,30 @@ fun SettingsScreen(
             }
 
             // ---------- Aspect ----------
+            // ---------- Securitate ----------
+            SectionTitle("Securitate")
+            SettingsCard {
+                val toggle = { if (lockEnabled) viewModel.disableLock() else onEnableLock() }
+                SettingsRow(
+                    icon = Icons.Rounded.Fingerprint, tint = colors.primary,
+                    title = "Blochează Pungă",
+                    subtitle = when {
+                        !lockAvailable && !lockEnabled -> "Setează întâi o amprentă sau un PIN în setările telefonului"
+                        lockEnabled -> "Ceri amprenta la deschidere și după un minut în fundal"
+                        else -> "Cu amprenta, fața sau PIN-ul telefonului"
+                    },
+                    enabled = lockAvailable || lockEnabled,
+                    onClick = toggle,
+                    trailing = {
+                        Switch(
+                            checked = lockEnabled,
+                            onCheckedChange = { toggle() },
+                            enabled = lockAvailable || lockEnabled
+                        )
+                    }
+                )
+            }
+
             SectionTitle("Aspect")
             SettingsCardPadded {
                 Text("Temă", style = PungaType.body.copy(fontWeight = FontWeight.SemiBold))

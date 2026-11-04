@@ -56,6 +56,15 @@ class SettingsStore @Inject constructor(
         _dismissedSuggestions.value = ids
     }
 
+    // Blocarea cu amprentă / PIN la deschiderea aplicației
+    private val _lockEnabled = MutableStateFlow(prefs.getBoolean(KEY_LOCK, false))
+    val lockEnabled: StateFlow<Boolean> = _lockEnabled.asStateFlow()
+
+    fun setLockEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_LOCK, enabled) }
+        _lockEnabled.value = enabled
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit { putString(KEY_THEME, mode.name) }
         _themeMode.value = mode
@@ -75,5 +84,6 @@ class SettingsStore @Inject constructor(
         const val KEY_GPU = "gpu_enabled"
         const val KEY_DISMISSED_SUGGESTIONS = "dismissed_rule_suggestions"
         const val KEY_HIDDEN_SUBSCRIPTIONS = "hidden_subscriptions"
+        const val KEY_LOCK = "lock_enabled"
     }
 }

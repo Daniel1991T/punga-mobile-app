@@ -70,4 +70,7 @@ dependencies {
     implementation(libs.litertlm.android)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.core.splashscreen)
+    // Blocarea cu amprentă/PIN; fragment explicit, ca FragmentActivity să fie la zi cu restul
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment)
 }
