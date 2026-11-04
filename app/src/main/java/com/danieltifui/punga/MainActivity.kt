@@ -46,14 +46,14 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var settings: SettingsStore
 
-    // PDF primit prin „Trimite” sau „Deschide cu”, până îl preia importul
-    private val sharedPdf = mutableStateOf<Uri?>(null)
+    // PDF-urile primite prin „Trimite” sau „Deschide cu”, până le preia importul
+    private val sharedPdfs = mutableStateOf<List<Uri>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         // La rotirea ecranului intentul e același: nu importăm a doua oară
-        if (savedInstanceState == null) sharedPdf.value = pdfFrom(intent)
+        if (savedInstanceState == null) sharedPdfs.value = pdfsFrom(intent)
         enableEdgeToEdge()
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
@@ -76,17 +76,17 @@ class MainActivity : ComponentActivity() {
                 var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
                 var tagsOpen by rememberSaveable { mutableStateOf(false) }
 
-                // Un PDF trimis către Pungă: deschidem importul și pornim direct
+                // PDF-uri trimise către Pungă: deschidem importul și pornim direct
                 val importViewModel: ImportViewModel = hiltViewModel()
-                val shared by sharedPdf
+                val shared by sharedPdfs
                 LaunchedEffect(shared) {
-                    val uri = shared ?: return@LaunchedEffect
+                    if (shared.isEmpty()) return@LaunchedEffect
                     rulesOpen = false
                     subscriptionsOpen = false
                     tagsOpen = false
                     importOpen = true
-                    importViewModel.importPdf(uri)
-                    sharedPdf.value = null
+                    importViewModel.importPdfs(shared)
+                    sharedPdfs.value = emptyList()
                 }
 
                 // Categoria aleasă în Acasă cu „Vezi toate”, până o preia ecranul Tranzacții
@@ -161,13 +161,15 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pdfFrom(intent)?.let { sharedPdf.value = it }
+        pdfsFrom(intent).takeIf { it.isNotEmpty() }?.let { sharedPdfs.value = it }
     }
 
-    // PDF-ul din „Trimite” (EXTRA_STREAM) sau din „Deschide cu” (data)
-    private fun pdfFrom(intent: Intent?): Uri? = when (intent?.action) {
-        Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-        Intent.ACTION_VIEW -> intent.data
-        else -> null
+    // PDF-urile din „Trimite” (EXTRA_STREAM: unul sau o listă) sau din „Deschide cu” (data)
+    private fun pdfsFrom(intent: Intent?): List<Uri> = when (intent?.action) {
+        Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+        Intent.ACTION_SEND_MULTIPLE ->
+            IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+        else -> emptyList()
     }
 }

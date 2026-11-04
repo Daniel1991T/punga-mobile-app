@@ -76,12 +76,13 @@ fun ImportScreen(
     val all by transactionsViewModel.all.collectAsStateWithLifecycle()
     var showSupported by remember { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.importPdf(uri)
+    // Poți alege unul sau mai multe PDF-uri (de exemplu, toate extrasele dintr-un an)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        viewModel.importPdfs(uris)
     }
     val pickPdf = { picker.launch(arrayOf("application/pdf")) }
 
-    val running = flow is ImportFlow.Running
+    val running = flow is ImportFlow.Running || flow is ImportFlow.BatchRunning
     val close = { viewModel.reset(); onClose() }
     BackHandler(enabled = !running) { close() }
 
@@ -94,7 +95,11 @@ fun ImportScreen(
                 Icon(Icons.Rounded.Close, contentDescription = "Închide")
             }
             Text(
-                if (flow is ImportFlow.Done) "Import finalizat" else "Importă extras",
+                when (flow) {
+                    is ImportFlow.Done, is ImportFlow.BatchDone -> "Import finalizat"
+                    is ImportFlow.BatchRunning -> "Import extrase"
+                    else -> "Importă extras"
+                },
                 style = PungaType.titleLg
             )
         }
@@ -121,6 +126,16 @@ fun ImportScreen(
                     }
                 )
                 is ImportFlow.Failed -> FailedContent(f, pickPdf, onSupported = { showSupported = true })
+                is ImportFlow.BatchRunning -> BatchRunningContent(f)
+                is ImportFlow.BatchDone -> BatchDoneContent(
+                    f,
+                    onShow = { month ->
+                        summaryViewModel.selectMonth(month)
+                        viewModel.reset()
+                        onShowMonth()
+                    },
+                    onClose = close
+                )
             }
         }
     }
@@ -152,14 +167,14 @@ private fun ChooseContent(all: List<Transaction>, onPick: () -> Unit) {
     ) {
         IconCircle(Icons.Rounded.PictureAsPdf, colors.primaryContainer, colors.onPrimaryContainer)
         Spacer(Modifier.height(16.dp))
-        Text("Alege extrasul de cont", style = PungaType.titleMd)
+        Text("Alege extrasele de cont", style = PungaType.titleMd)
         Spacer(Modifier.height(4.dp))
         Text(
-            "PDF-ul lunar descărcat din aplicația băncii. Acum funcționează cu extrasele BRD.",
+            "PDF-urile lunare descărcate din aplicația băncii. Poți alege mai multe deodată. Acum funcționează cu extrasele BRD.",
             style = PungaType.bodySm, color = colors.onSurfaceVariant, textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(20.dp))
-        AccentButton("Alege fișier PDF", Icons.Rounded.FolderOpen, onPick)
+        AccentButton("Alege fișiere PDF", Icons.Rounded.FolderOpen, onPick)
     }
 
     Row(
@@ -491,6 +506,141 @@ private fun TipRow(icon: ImageVector, text: String) {
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, style = PungaType.body, modifier = Modifier.weight(1f))
+    }
+}
+
+// ---------- 2e · Mai multe extrase ----------
+
+@Composable
+private fun BatchRunningContent(f: ImportFlow.BatchRunning) {
+    val colors = MaterialTheme.colorScheme
+    ImportCard(contentPadding = PaddingValues(20.dp)) {
+        if (f.file != null) {
+            Text("Extras ${f.index} din ${f.total}", style = PungaType.titleMd)
+            Text(
+                f.file.name, style = PungaType.bodySm, color = colors.onSurfaceVariant, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+            // Progresul arată fișierele terminate
+            LinearProgressIndicator(
+                progress = { (f.index - 1).toFloat() / f.total },
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+            )
+        } else {
+            Text("Am citit toate cele ${f.total} extrase", style = PungaType.titleMd)
+            if (f.aiRunning) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(colors.secondaryContainer, MaterialTheme.shapes.small)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Memory, null, tint = colors.onSecondaryContainer, modifier = Modifier.size(20.dp))
+                    Text(
+                        "Modelul local analizează ${merchantsText(f.aiMerchants)}…",
+                        style = PungaType.bodySm, color = colors.onSecondaryContainer
+                    )
+                }
+            }
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Rounded.WifiOff, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Merge și fără internet · procesat pe telefon", style = PungaType.caption, color = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun BatchDoneContent(f: ImportFlow.BatchDone, onShow: (YearMonth) -> Unit, onClose: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val imported = f.items.filter { it.error == null }
+    val failed = f.items.size - imported.size
+    val newCount = imported.sumOf { it.newCount }
+    val latest = imported.mapNotNull { it.month }.maxOrNull()
+
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        IconCircle(Icons.Rounded.TaskAlt, colors.tertiaryContainer, colors.onTertiaryContainer)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            if (imported.size == 1) "Un extras importat" else "${imported.size} extrase importate",
+            style = PungaType.titleLg
+        )
+        Text(
+            "${transactionsText(newCount)} noi" + if (failed > 0) " · $failed nerecunoscute" else "",
+            style = PungaType.body, color = colors.onSurfaceVariant
+        )
+    }
+
+    // Câte un rând pe fișier: luna, câte tranzacții noi, dacă totalul se potrivește
+    ImportCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        f.items.forEachIndexed { index, item ->
+            if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+            BatchRow(item)
+        }
+    }
+
+    val aiCount = f.aiCategorized ?: 0
+    if (aiCount > 0) {
+        ImportCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AiBadge()
+                Text(
+                    if (aiCount == 1) "Un comerciant categorisit de model. Aruncă o privire în Tranzacții."
+                    else "$aiCount comercianți categorisiți de model. Aruncă o privire în Tranzacții.",
+                    style = PungaType.bodySm, modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+    f.aiError?.let {
+        Banner(colors.errorContainer, colors.onErrorContainer, Icons.Rounded.Error) {
+            Text(it, style = PungaType.bodySm, color = colors.onErrorContainer)
+        }
+    }
+
+    if (latest != null) AccentButton("Vezi ${latest.monthName()}", null) { onShow(latest) }
+    TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text("Gata", style = PungaType.label)
+    }
+}
+
+@Composable
+private fun BatchRow(item: BatchItem) {
+    val colors = MaterialTheme.colorScheme
+    val ok = item.error == null
+    val title = item.month?.label() ?: item.file.name
+    val detail = when {
+        !ok -> item.error.orEmpty()
+        item.newCount == 0 -> "Era deja importat"
+        else -> "${item.newCount} noi din ${item.totalCount} · " +
+                if (item.totalsMatch) "totalul se potrivește" else "totalul NU se potrivește"
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics(mergeDescendants = true) {
+            contentDescription = "$title, $detail"
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        val good = ok && (item.totalsMatch || item.newCount == 0)
+        Icon(
+            if (good) Icons.Rounded.CheckCircle else Icons.Rounded.Error, null,
+            tint = if (good) colors.tertiary else colors.error,
+            modifier = Modifier.size(22.dp)
+        )
+        Column(Modifier.weight(1f)) {
+            Text(title, style = PungaType.body.copy(fontWeight = FontWeight.Bold), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(detail, style = PungaType.bodySm, color = colors.onSurfaceVariant)
+        }
     }
 }
 

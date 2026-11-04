@@ -24,9 +24,10 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- „Trimite” / „Distribuie” un PDF din Gmail, aplicația BRD, Fișiere -->
+            <!-- „Trimite” / „Distribuie” unul sau mai multe PDF-uri din Gmail, aplicația BRD, Fișiere -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>

@@ -66,7 +66,28 @@ sealed interface ImportFlow {
     data class Running(val file: ImportFile, val progress: ImportProgress) : ImportFlow
     data class Done(val file: ImportFile, val result: ImportResult) : ImportFlow
     data class Failed(val file: ImportFile?, val message: String, val notRecognized: Boolean) : ImportFlow
+
+    // Mai multe extrase: „Extras 3 din 9”; file = null cât rulează AI-ul la final
+    data class BatchRunning(
+        val index: Int,
+        val total: Int,
+        val file: ImportFile?,
+        val aiRunning: Boolean = false,
+        val aiMerchants: Int = 0
+    ) : ImportFlow
+
+    data class BatchDone(val items: List<BatchItem>, val aiCategorized: Int?, val aiError: String?) : ImportFlow
 }
+
+// Rezultatul unui fișier dintr-un import multiplu; error != null = n-a fost importat
+data class BatchItem(
+    val file: ImportFile,
+    val month: YearMonth?,
+    val newCount: Int,
+    val totalCount: Int,
+    val totalsMatch: Boolean,
+    val error: String?
+)
 
 @HiltViewModel
 class ImportViewModel @Inject constructor(
@@ -84,63 +105,23 @@ class ImportViewModel @Inject constructor(
 
     // Înapoi la ecranul de alegere (nu întrerupe un import în curs)
     fun reset() {
-        if (_flow.value !is ImportFlow.Running) _flow.value = ImportFlow.Idle
+        if (!isBusy()) _flow.value = ImportFlow.Idle
     }
 
+    // Un singur extras: ecranul cu cei trei pași și rezultatul detaliat
     fun importPdf(uri: Uri) {
-        if (_flow.value is ImportFlow.Running) return
+        if (isBusy()) return
         viewModelScope.launch {
-            val pages = runCatching { pdfReader.pageCount(uri) }.getOrNull()
-            val file = fileInfo(uri).copy(pages = pages)
+            val file = describe(uri)
             _flow.value = ImportFlow.Running(file, ImportProgress(step = 1))
 
-            var result: ImportResult
-            var progress: ImportProgress
-            var unknownMerchants: Int
-            try {
-                val text = pdfReader.read(uri)
-                if (text.isBlank()) {
-                    _flow.value = ImportFlow.Failed(file, "Fișierul nu conține text care poate fi citit.", true)
-                    return@launch
-                }
-                if (!parser.canParse(text)) {
-                    _flow.value = ImportFlow.Failed(file, "Fișierul nu pare un extras BRD.", true)
-                    return@launch
-                }
-                _flow.value = ImportFlow.Running(file, ImportProgress(step = 2))
-
-                val statement = parser.parse(text)
-                val list = statement.transactions
-                val expensesCount = list.count { it.type == TransactionType.EXPENSE }
-                val incomeCount = list.count { it.type == TransactionType.INCOME }
-                val refundCount = list.count { it.type == TransactionType.REFUND }
-
-                val userRules = repository.getUserRules()
-                val categorized = inheritRefundCategories(list.map { categorizer.categorize(it, userRules) })
-                val byRules = categorized.count { it.category != null }
-                unknownMerchants = categorized
-                    .filter { it.type != TransactionType.INCOME && it.category == null }
-                    .map { it.merchant }.distinct().size
-
-                progress = ImportProgress(
-                    step = 3,
-                    readDetail = listOfNotNull(
-                        pages?.let { "$it pagini" },
-                        periodText(list)?.let { "perioada $it" }
-                    ).joinToString(" · ").ifEmpty { null },
-                    findDetail = "${transactionsText(list.size)} · $expensesCount cheltuieli, $incomeCount încasări" +
-                            if (refundCount > 0) ", $refundCount retururi" else "",
-                    categorizeDetail = "$byRules după reguli" +
-                            if (unknownMerchants > 0) " · $unknownMerchants de verificat" else ""
-                )
-                _flow.value = ImportFlow.Running(file, progress)
-
-                val added = repository.importTransactions(categorized)
-                // Păstrăm textul extrasului pentru o reprocesare viitoare (luna cu cele mai multe tranzacții)
-                monthOf(list)?.let { repository.saveStatement(it, file.name, text) }
-                result = buildResult(statement, added)
+            val single = try {
+                importOne(uri, file) { _flow.value = ImportFlow.Running(file, it) }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: ImportFailure) {
+                _flow.value = ImportFlow.Failed(file, e.message.orEmpty(), e.notRecognized)
+                return@launch
             } catch (e: Exception) {
                 _flow.value = ImportFlow.Failed(file, "Importul a eșuat: ${e.message ?: "eroare necunoscută"}", false)
                 return@launch
@@ -148,23 +129,58 @@ class ImportViewModel @Inject constructor(
 
             // AI pentru comercianții necunoscuți, doar dacă modelul e instalat și s-au adăugat
             // tranzacții noi. Dacă eșuează, importul rămâne valid.
+            var result = single.result
             if (result.newCount > 0 && modelStore.isInstalled()) {
                 _flow.value = ImportFlow.Running(
-                    file, progress.copy(aiRunning = unknownMerchants > 0, aiMerchants = unknownMerchants)
+                    file, single.progress.copy(aiRunning = single.unknownMerchants > 0, aiMerchants = single.unknownMerchants)
                 )
-                try {
-                    val run = categorizeWithAi()
-                    result = result.copy(
-                        aiCategorized = run.categorized,
-                        aiMerchants = aiMerchantNames(result.month)
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    result = result.copy(aiError = "Categorizarea AI a eșuat: ${e.message}")
-                }
+                val ai = runAi()
+                result = result.copy(
+                    aiCategorized = ai.categorized,
+                    aiError = ai.error,
+                    aiMerchants = if (ai.categorized != null) aiMerchantNames(result.month) else emptyList()
+                )
             }
             _flow.value = ImportFlow.Done(file, result)
+        }
+    }
+
+    // Mai multe extrase deodată: pe rând, apoi AI o singură dată pentru toate
+    fun importPdfs(uris: List<Uri>) {
+        val unique = uris.distinct()
+        if (unique.isEmpty()) return
+        if (unique.size == 1) return importPdf(unique.single())
+        if (isBusy()) return
+        viewModelScope.launch {
+            val items = mutableListOf<BatchItem>()
+            unique.forEachIndexed { index, uri ->
+                val file = describe(uri)
+                _flow.value = ImportFlow.BatchRunning(index + 1, unique.size, file)
+                // Un fișier greșit nu oprește restul: îl notăm și mergem mai departe
+                items += try {
+                    val r = importOne(uri, file) {}.result
+                    BatchItem(file, r.month, r.newCount, r.totalCount, r.totalsMatch, error = null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ImportFailure) {
+                    BatchItem(file, null, 0, 0, false, e.message.orEmpty())
+                } catch (e: Exception) {
+                    BatchItem(file, null, 0, 0, false, "Importul a eșuat: ${e.message ?: "eroare necunoscută"}")
+                }
+            }
+
+            var ai = AiOutcome(categorized = null, error = null)
+            if (items.any { it.newCount > 0 } && modelStore.isInstalled()) {
+                val unknown = repository.getUncategorizedMerchants().size
+                _flow.value = ImportFlow.BatchRunning(unique.size, unique.size, null, aiRunning = unknown > 0, aiMerchants = unknown)
+                ai = runAi()
+            }
+            // Lunile în ordine, fișierele nerecunoscute la final
+            _flow.value = ImportFlow.BatchDone(
+                items = items.sortedWith(compareBy<BatchItem, YearMonth?>(nullsLast()) { it.month }),
+                aiCategorized = ai.categorized,
+                aiError = ai.error
+            )
         }
     }
 
@@ -173,6 +189,67 @@ class ImportViewModel @Inject constructor(
     }
 
     // ---- ajutătoare ----
+
+    private fun isBusy() = _flow.value is ImportFlow.Running || _flow.value is ImportFlow.BatchRunning
+
+    // Fișierul nu e un extras acceptat (notRecognized) sau n-are text
+    private class ImportFailure(message: String, val notRecognized: Boolean) : Exception(message)
+
+    private data class SingleImport(val result: ImportResult, val progress: ImportProgress, val unknownMerchants: Int)
+
+    private data class AiOutcome(val categorized: Int?, val error: String?)
+
+    private suspend fun describe(uri: Uri): ImportFile {
+        val pages = runCatching { pdfReader.pageCount(uri) }.getOrNull()
+        return fileInfo(uri).copy(pages = pages)
+    }
+
+    // Citește, recunoaște, categorizează după reguli și salvează un extras. Fără AI.
+    private suspend fun importOne(uri: Uri, file: ImportFile, onProgress: (ImportProgress) -> Unit): SingleImport {
+        val text = pdfReader.read(uri)
+        if (text.isBlank()) throw ImportFailure("Fișierul nu conține text care poate fi citit.", true)
+        if (!parser.canParse(text)) throw ImportFailure("Fișierul nu pare un extras BRD.", true)
+        onProgress(ImportProgress(step = 2))
+
+        val statement = parser.parse(text)
+        val list = statement.transactions
+        val expensesCount = list.count { it.type == TransactionType.EXPENSE }
+        val incomeCount = list.count { it.type == TransactionType.INCOME }
+        val refundCount = list.count { it.type == TransactionType.REFUND }
+
+        val userRules = repository.getUserRules()
+        val categorized = inheritRefundCategories(list.map { categorizer.categorize(it, userRules) })
+        val byRules = categorized.count { it.category != null }
+        val unknownMerchants = categorized
+            .filter { it.type != TransactionType.INCOME && it.category == null }
+            .map { it.merchant }.distinct().size
+
+        val progress = ImportProgress(
+            step = 3,
+            readDetail = listOfNotNull(
+                file.pages?.let { "$it pagini" },
+                periodText(list)?.let { "perioada $it" }
+            ).joinToString(" · ").ifEmpty { null },
+            findDetail = "${transactionsText(list.size)} · $expensesCount cheltuieli, $incomeCount încasări" +
+                    if (refundCount > 0) ", $refundCount retururi" else "",
+            categorizeDetail = "$byRules după reguli" +
+                    if (unknownMerchants > 0) " · $unknownMerchants de verificat" else ""
+        )
+        onProgress(progress)
+
+        val added = repository.importTransactions(categorized)
+        // Păstrăm textul extrasului pentru o reprocesare viitoare (luna cu cele mai multe tranzacții)
+        monthOf(list)?.let { repository.saveStatement(it, file.name, text) }
+        return SingleImport(buildResult(statement, added), progress, unknownMerchants)
+    }
+
+    private suspend fun runAi(): AiOutcome = try {
+        AiOutcome(categorized = categorizeWithAi().categorized, error = null)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        AiOutcome(categorized = null, error = "Categorizarea AI a eșuat: ${e.message}")
+    }
 
     private fun buildResult(statement: ParsedStatement, added: Int): ImportResult {
         val list = statement.transactions
