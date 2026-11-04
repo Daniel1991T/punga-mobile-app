@@ -2,6 +2,8 @@ package com.danieltifui.punga.domain.repository
 
 import androidx.room.withTransaction
 import com.danieltifui.punga.data.local.PungaDatabase
+import com.danieltifui.punga.data.local.StatementDao
+import com.danieltifui.punga.data.local.StatementEntity
 import com.danieltifui.punga.data.local.TagDao
 import com.danieltifui.punga.data.local.TagEntity
 import com.danieltifui.punga.data.local.TransactionDao
@@ -12,6 +14,7 @@ import com.danieltifui.punga.data.local.toDomain
 import com.danieltifui.punga.data.local.toEntity
 import com.danieltifui.punga.domain.categorization.CategoryRule
 import com.danieltifui.punga.domain.model.CategorySource
+import com.danieltifui.punga.domain.model.StoredStatement
 import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.model.cleanTagNames
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +27,7 @@ class RoomTransactionRepository @Inject constructor(
     private val dao: TransactionDao,
     private val userRuleDao: UserRuleDao,
     private val tagDao: TagDao,
+    private val statementDao: StatementDao,
     private val database: PungaDatabase
 ) : TransactionRepository {
 
@@ -105,6 +109,46 @@ class RoomTransactionRepository @Inject constructor(
         dao.deleteBetween(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay())
         // Legăturile au dispărut odată cu tranzacțiile; etichetele rămase goale le ștergem
         tagDao.deleteUnusedTags()
+        // Și textul extrasului: la reimport se salvează din nou
+        statementDao.deleteMonth(month.toString())
+    }
+
+    override suspend fun saveStatement(month: YearMonth, fileName: String?, rawText: String) {
+        statementDao.upsert(
+            StatementEntity(
+                month = month.toString(),
+                importedAtMillis = System.currentTimeMillis(),
+                fileName = fileName,
+                rawText = rawText
+            )
+        )
+    }
+
+    override suspend fun getStatements(): List<StoredStatement> =
+        statementDao.getAll().mapNotNull { s ->
+            runCatching { YearMonth.parse(s.month) }.getOrNull()
+                ?.let { StoredStatement(it, s.fileName, s.rawText) }
+        }
+
+    override fun observeStatementCount(): Flow<Int> = statementDao.observeCount()
+
+    override suspend fun replaceMonth(month: YearMonth, items: List<Transaction>) {
+        database.withTransaction {
+            // Legăturile cu etichetele dispar odată cu tranzacțiile (CASCADE); etichetele rămân deocamdată
+            dao.deleteBetween(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay())
+            // insertAll întoarce id-urile noi în ordinea listei (-1 = sărită ca duplicat)
+            val ids = dao.insertAll(items.map { it.toEntity() })
+            val links = items.zip(ids)
+                .filter { (_, id) -> id != -1L }
+                .flatMap { (tx, id) ->
+                    cleanTagNames(tx.tags).map { name ->
+                        val tagId = tagDao.findByName(name)?.id ?: tagDao.insertTag(TagEntity(name = name))
+                        TransactionTagEntity(transactionId = id, tagId = tagId)
+                    }
+                }
+            tagDao.insertLinks(links)
+            tagDao.deleteUnusedTags()
+        }
     }
 
 }

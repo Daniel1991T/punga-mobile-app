@@ -136,6 +136,8 @@ class ImportViewModel @Inject constructor(
                 _flow.value = ImportFlow.Running(file, progress)
 
                 val added = repository.importTransactions(categorized)
+                // Păstrăm textul extrasului pentru o reprocesare viitoare (luna cu cele mai multe tranzacții)
+                monthOf(list)?.let { repository.saveStatement(it, file.name, text) }
                 result = buildResult(statement, added)
             } catch (e: CancellationException) {
                 throw e
@@ -184,7 +186,7 @@ class ImportViewModel @Inject constructor(
             newCount = added,
             totalCount = list.size,
             totalsMatch = statement.matchesStatementTotals,
-            month = list.groupingBy { YearMonth.from(it.date) }.eachCount().maxByOrNull { it.value }?.key,
+            month = monthOf(list),
             expenses = expenses,
             income = income,
             net = net,
@@ -210,6 +212,10 @@ class ImportViewModel @Inject constructor(
             else tx
         }
     }
+
+    // Luna extrasului: cea în care cad cele mai multe tranzacții
+    private fun monthOf(list: List<Transaction>): YearMonth? =
+        list.groupingBy { YearMonth.from(it.date) }.eachCount().maxByOrNull { it.value }?.key
 
     // Primii comercianți categorisiți de model în luna importată
     private suspend fun aiMerchantNames(month: YearMonth?): List<String> {

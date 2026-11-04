@@ -1,5 +1,6 @@
 package com.danieltifui.punga.data.backup
 
+import com.danieltifui.punga.data.local.StatementEntity
 import com.danieltifui.punga.data.local.TransactionEntity
 import com.danieltifui.punga.data.local.UserRuleEntity
 import com.danieltifui.punga.domain.model.CategorySource
@@ -8,6 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 
 // Tot ce intră într-un backup: tranzacțiile, regulile tale și sugestiile refuzate
 data class BackupData(
@@ -16,7 +18,9 @@ data class BackupData(
     val dismissedSuggestions: Set<String>,
     val hiddenSubscriptions: Set<String> = emptySet(),
     // Etichetele, după poziția tranzacției în listă (id-urile se schimbă la restaurare)
-    val transactionTags: Map<Int, List<String>> = emptyMap()
+    val transactionTags: Map<Int, List<String>> = emptyMap(),
+    // Textul brut al extraselor, pentru reprocesare (lipsește în backup-urile vechi)
+    val statements: List<StatementEntity> = emptyList()
 )
 
 // Fișierul de backup e JSON lizibil, independent de structura bazei de date:
@@ -55,6 +59,17 @@ object BackupJson {
             .put("userRules", rules)
             .put("dismissedSuggestions", JSONArray(data.dismissedSuggestions.sorted()))
             .put("hiddenSubscriptions", JSONArray(data.hiddenSubscriptions.sorted()))
+            .put("statements", JSONArray().apply {
+                data.statements.forEach { s ->
+                    put(
+                        JSONObject()
+                            .put("month", s.month)
+                            .put("importedAtMillis", s.importedAtMillis)
+                            .put("fileName", s.fileName ?: JSONObject.NULL)
+                            .put("rawText", s.rawText)
+                    )
+                }
+            })
             .toString(2)
     }
 
@@ -102,7 +117,15 @@ object BackupJson {
             userRules = rules,
             dismissedSuggestions = root.stringSet("dismissedSuggestions"),
             hiddenSubscriptions = root.stringSet("hiddenSubscriptions"),   // lipsește în backup-urile vechi
-            transactionTags = tags
+            transactionTags = tags,
+            statements = root.optJSONArray("statements")?.objects().orEmpty().map {
+                StatementEntity(
+                    month = YearMonth.parse(it.getString("month")).toString(),
+                    importedAtMillis = it.getLong("importedAtMillis"),
+                    fileName = it.stringOrNull("fileName"),
+                    rawText = it.getString("rawText")
+                )
+            }
         )
     }
 

@@ -2,6 +2,7 @@ package com.danieltifui.punga.domain.model.data.backup
 
 import com.danieltifui.punga.data.backup.BackupData
 import com.danieltifui.punga.data.backup.BackupJson
+import com.danieltifui.punga.data.local.StatementEntity
 import com.danieltifui.punga.data.local.TransactionEntity
 import com.danieltifui.punga.data.local.UserRuleEntity
 import org.junit.Assert.assertEquals
@@ -33,7 +34,8 @@ class BackupJsonTest {
         userRules = listOf(UserRuleEntity("reelshort", "Abonamente și servicii digitale")),
         dismissedSuggestions = setOf("ntp|Mobilă"),
         hiddenSubscriptions = setOf("omv petrom"),
-        transactionTags = mapOf(1 to listOf("Casă", "Renovare"))     // a doua tranzacție are două etichete
+        transactionTags = mapOf(1 to listOf("Casă", "Renovare")),    // a doua tranzacție are două etichete
+        statements = listOf(StatementEntity(month = "2026-10", importedAtMillis = 1_793_000_000_000, fileName = "extras.pdf", rawText = "BRD-Groupe\n22/10/2026 …"))
     )
 
     @Test
@@ -46,6 +48,7 @@ class BackupJsonTest {
         assertEquals(data.dismissedSuggestions, restored.dismissedSuggestions)
         assertEquals(data.hiddenSubscriptions, restored.hiddenSubscriptions)
         assertEquals(data.transactionTags, restored.transactionTags)
+        assertEquals(data.statements.map { it.copy(id = 0) }, restored.statements)
     }
 
     @Test

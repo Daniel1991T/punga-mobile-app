@@ -9,15 +9,18 @@ import com.danieltifui.punga.data.export.TransactionCsv
 import com.danieltifui.punga.data.local.PungaDatabase
 import com.danieltifui.punga.data.settings.SettingsStore
 import com.danieltifui.punga.data.settings.ThemeMode
+import com.danieltifui.punga.domain.importing.ReprocessStatements
 import com.danieltifui.punga.domain.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -28,11 +31,19 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsStore,
     private val repository: TransactionRepository,
     private val database: PungaDatabase,
-    private val backup: BackupManager
+    private val backup: BackupManager,
+    private val reprocessStatements: ReprocessStatements
 ) : ViewModel() {
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
     val gpuEnabled: StateFlow<Boolean> = settings.gpuEnabled
+
+    // Câte luni au textul extrasului păstrat
+    val statementCount: StateFlow<Int> = repository.observeStatementCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    private val _reprocessing = MutableStateFlow(false)
+    val reprocessing: StateFlow<Boolean> = _reprocessing.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -53,6 +64,25 @@ class SettingsViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 _message.value = "Exportul a eșuat: ${e.message}"
+            }
+        }
+    }
+
+    // Recitește extrasele păstrate cu parserul actual; corecturile, notele și etichetele rămân
+    fun reprocess() {
+        if (_reprocessing.value) return
+        viewModelScope.launch {
+            _reprocessing.value = true
+            try {
+                val r = reprocessStatements()
+                _message.value = "Am recitit ${r.months} luni (${r.transactions} tranzacții)." +
+                        if (r.skipped > 0) " ${r.skipped} extrase n-au putut fi citite și au rămas neschimbate." else ""
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _message.value = "Reprocesarea a eșuat: ${e.message}"
+            } finally {
+                _reprocessing.value = false
             }
         }
     }

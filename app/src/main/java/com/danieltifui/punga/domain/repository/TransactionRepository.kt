@@ -1,6 +1,7 @@
 package com.danieltifui.punga.domain.repository
 
 import com.danieltifui.punga.domain.categorization.CategoryRule
+import com.danieltifui.punga.domain.model.StoredStatement
 import com.danieltifui.punga.domain.model.Transaction
 import kotlinx.coroutines.flow.Flow
 import java.time.YearMonth
@@ -40,4 +41,14 @@ interface TransactionRepository {
 
     suspend fun deleteUserRule(keyword: String)
     suspend fun deleteMonth(month: YearMonth)
+
+    // Textul brut al extrasului, păstrat pentru reprocesare (unul pe lună)
+    suspend fun saveStatement(month: YearMonth, fileName: String?, rawText: String)
+
+    suspend fun getStatements(): List<StoredStatement>
+
+    fun observeStatementCount(): Flow<Int>
+
+    // Înlocuiește toate tranzacțiile lunii cu cele date, cu note și etichete, într-un singur pas
+    suspend fun replaceMonth(month: YearMonth, items: List<Transaction>)
 }

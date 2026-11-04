@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Speed
@@ -54,6 +55,9 @@ fun SettingsScreen(
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val gpu by viewModel.gpuEnabled.collectAsStateWithLifecycle()
     val dataMessage by viewModel.message.collectAsStateWithLifecycle()
+    val statementCount by viewModel.statementCount.collectAsStateWithLifecycle()
+    val reprocessing by viewModel.reprocessing.collectAsStateWithLifecycle()
+    var confirmReprocess by remember { mutableStateOf(false) }
     var confirmDeleteModel by remember { mutableStateOf(false) }
     var confirmDeleteData by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }      // fișierul ales, de confirmat
@@ -184,6 +188,22 @@ fun SettingsScreen(
                 )
                 RowDivider()
                 SettingsRow(
+                    icon = Icons.Rounded.Refresh, tint = colors.primary,
+                    title = "Recitește extrasele",
+                    subtitle = when {
+                        reprocessing -> "Recitesc…"
+                        statementCount == 0 -> "Niciun extras păstrat încă: se păstrează de la următorul import"
+                        else -> "${monthsText(statementCount)} păstrate · aplică parserul actual"
+                    },
+                    enabled = statementCount > 0 && !reprocessing,
+                    onClick = { confirmReprocess = true },
+                    trailing = {
+                        if (reprocessing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant)
+                    }
+                )
+                RowDivider()
+                SettingsRow(
                     icon = Icons.Rounded.Download, tint = colors.primary,
                     title = "Exportă CSV",
                     subtitle = "Toate tranzacțiile, cu categorii",
@@ -237,6 +257,21 @@ fun SettingsScreen(
         }
     }
 
+    if (confirmReprocess) {
+        AlertDialog(
+            onDismissRequest = { confirmReprocess = false },
+            title = { Text("Recitești extrasele?") },
+            text = {
+                Text(
+                    "Lunile cu extras păstrat se citesc din nou cu parserul de acum. " +
+                            "Corecturile tale de categorie, notele și etichetele rămân. " +
+                            "Fă un backup înainte, dacă vrei să poți reveni."
+                )
+            },
+            confirmButton = { TextButton(onClick = { viewModel.reprocess(); confirmReprocess = false }) { Text("Recitește") } },
+            dismissButton = { TextButton(onClick = { confirmReprocess = false }) { Text("Anulează") } }
+        )
+    }
     restoreUri?.let { uri ->
         AlertDialog(
             onDismissRequest = { restoreUri = null },
@@ -339,4 +374,11 @@ private fun SettingsRow(
         }
         trailing?.invoke()
     }
+}
+
+// „o lună” / „5 luni” / „20 de luni”
+private fun monthsText(n: Int): String = when {
+    n == 1 -> "o lună"
+    n % 100 == 0 || n % 100 >= 20 -> "$n de luni"
+    else -> "$n luni"
 }

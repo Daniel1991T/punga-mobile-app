@@ -47,4 +47,16 @@ object Migrations {
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_transaction_tags_tagId` ON `transaction_tags` (`tagId`)")
         }
     }
+
+    // v5 -> v6: textul brut al extraselor importate. Lunile importate înainte rămân fără text.
+    val V5_TO_V6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `statements` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `month` TEXT NOT NULL, " +
+                        "`importedAtMillis` INTEGER NOT NULL, `fileName` TEXT, `rawText` TEXT NOT NULL)"
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_statements_month` ON `statements` (`month`)")
+        }
+    }
 }
