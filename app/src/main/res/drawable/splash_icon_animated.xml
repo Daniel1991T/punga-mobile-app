@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Iconița animată din splash (Android 12+), ≈ 0,9 secunde:
+    1. punga crește din centru, cu un mic „recul” (0–400 ms)
+    2. șnurul se leagă: se rotește puțin și revine (200–650 ms)
+    3. donutul se desenează: felia teal, apoi felia ruginie (350–900 ms)
+    Desenul static (valorile din <vector>) e starea finală: pe Android 11 și mai vechi
+    splash-ul nu animă, deci acolo se vede direct iconița completă.
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+
+            <!-- Toată punga crește din centrul ei -->
+            <group
+                android:name="punga"
+                android:pivotX="54"
+                android:pivotY="58">
+
+                <!-- Volanul -->
+                <path
+                    android:fillColor="#FFFDF8"
+                    android:pathData="M41,31 C45,35 49,35 54,31 C59,35 63,35 67,31 L63,41 L45,41 Z" />
+
+                <!-- Șnurul: se rotește în jurul centrului lui -->
+                <group
+                    android:name="snur"
+                    android:pivotX="54"
+                    android:pivotY="44.5">
+                    <path
+                        android:fillColor="#E8B84A"
+                        android:pathData="M45,42.5 H63 A2,2 0 0 1 63,46.5 H45 A2,2 0 0 1 45,42.5 Z" />
+                </group>
+
+                <!-- Corpul pungii -->
+                <path
+                    android:fillColor="#FFFDF8"
+                    android:pathData="M45,48 C33,53 29,62 31,70 C33,80 43,85 54,85 C65,85 75,80 77,70 C79,62 75,53 63,48 Z" />
+
+                <!-- Donutul: felia mare, teal -->
+                <path
+                    android:name="felie_mare"
+                    android:fillColor="#00000000"
+                    android:strokeColor="#0E5A52"
+                    android:strokeWidth="8"
+                    android:trimPathStart="0.02"
+                    android:trimPathEnd="0.68"
+                    android:pathData="M54,56.5 A10.5,10.5 0 1 1 54,77.5 A10.5,10.5 0 1 1 54,56.5" />
+
+                <!-- Donutul: felia mică, ruginie -->
+                <path
+                    android:name="felie_mica"
+                    android:fillColor="#00000000"
+                    android:strokeColor="#A84A1B"
+                    android:strokeWidth="8"
+                    android:trimPathStart="0.72"
+                    android:trimPathEnd="0.98"
+                    android:pathData="M54,56.5 A10.5,10.5 0 1 1 54,77.5 A10.5,10.5 0 1 1 54,56.5" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <!-- 1. Punga crește de la 0 la mărimea finală, cu recul -->
+    <target android:name="punga">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:duration="400"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"
+                    android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:duration="400"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"
+                    android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 2. Șnurul se leagă: pornește înclinat și revine cu un mic balans -->
+    <target android:name="snur">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="rotation"
+                android:startOffset="200"
+                android:duration="450"
+                android:valueFrom="-18"
+                android:valueTo="0"
+                android:valueType="floatType"
+                android:interpolator="@android:interpolator/overshoot" />
+        </aapt:attr>
+    </target>
+
+    <!-- 3a. Felia teal se desenează. Primul pas (0 ms) o ascunde imediat,
+         altfel s-ar vedea întreagă până pornește animația. -->
+    <target android:name="felie_mare">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="trimPathEnd"
+                    android:duration="0"
+                    android:valueFrom="0.02"
+                    android:valueTo="0.02"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:propertyName="trimPathEnd"
+                    android:startOffset="350"
+                    android:duration="350"
+                    android:valueFrom="0.02"
+                    android:valueTo="0.68"
+                    android:valueType="floatType"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 3b. Felia ruginie, imediat după -->
+    <target android:name="felie_mica">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="trimPathEnd"
+                    android:duration="0"
+                    android:valueFrom="0.72"
+                    android:valueTo="0.72"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:propertyName="trimPathEnd"
+                    android:startOffset="650"
+                    android:duration="250"
+                    android:valueFrom="0.72"
+                    android:valueTo="0.98"
+                    android:valueType="floatType"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -27,6 +27,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,7 +62,7 @@ class MainActivity : FragmentActivity() {
     private var backgroundSince: Long? = null      // când a trecut aplicația în fundal
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        setUpSplash(installSplashScreen())
         super.onCreate(savedInstanceState)
         // La pornire: blocată dacă blocarea e activă; la rotire păstrăm starea de dinainte
         locked.value = savedInstanceState?.getBoolean(KEY_LOCKED) ?: settings.lockEnabled.value
@@ -186,6 +187,26 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    // Splash-ul animat: rămâne cât rulează animația pungii, apoi iconița crește ușor și dispare
+    private fun setUpSplash(splash: SplashScreen) {
+        // Animația există doar pe Android 12+; pe versiunile vechi nu întârziem pornirea
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val start = SystemClock.uptimeMillis()
+            splash.setKeepOnScreenCondition { SystemClock.uptimeMillis() - start < SPLASH_ANIMATION_MS }
+        }
+        splash.setOnExitAnimationListener { provider ->
+            provider.iconView.animate()
+                .scaleX(1.15f).scaleY(1.15f)
+                .setDuration(SPLASH_EXIT_MS)
+                .start()
+            provider.view.animate()
+                .alpha(0f)
+                .setDuration(SPLASH_EXIT_MS)
+                .withEndAction { provider.remove() }
+                .start()
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         // Revenire după mai mult de un minut în fundal: blocăm din nou
@@ -246,6 +267,8 @@ class MainActivity : FragmentActivity() {
     private companion object {
         const val KEY_LOCKED = "locked"
         const val RELOCK_AFTER_MS = 60_000L
+        const val SPLASH_ANIMATION_MS = 900L      // la fel ca windowSplashScreenAnimationDuration
+        const val SPLASH_EXIT_MS = 250L
         const val AUTHENTICATORS = BiometricManager.Authenticators.BIOMETRIC_WEAK or
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL
     }

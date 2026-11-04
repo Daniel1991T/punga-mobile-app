@@ -4,10 +4,11 @@
     <!-- Tema aplicației: culorile și stilul real vin din Compose (PungaTheme) -->
     <style name="Theme.Punga" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <!-- Tema de pornire: splash teal cu iconița aplicației -->
+    <!-- Tema de pornire: splash teal cu iconița aplicației, animată pe Android 12+ -->
     <style name="Theme.Punga.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
+        <item name="windowSplashScreenAnimationDuration">900</item>
         <item name="postSplashScreenTheme">@style/Theme.Punga</item>
     </style>
 </resources>
