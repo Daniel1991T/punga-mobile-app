@@ -20,14 +20,20 @@ class TransactionMapperTest {
             operationId = "OP 1/1",
             category = "Mobilă",
             categorySource = CategorySource.USER,
-            note = "Scaun birou, garanție 2 ani"
+            note = "Scaun birou, garanție 2 ani",
         )
         assertEquals(tx, tx.toEntity().toDomain())
     }
 
     @Test
     fun missingNote_staysNull() {
-        val tx = Transaction(LocalDate.of(2026, 10, 19), TransactionType.INCOME, Money(100), "Salariu", null)
+        val tx = Transaction(
+            LocalDate.of(2026, 10, 19),
+            TransactionType.INCOME,
+            Money(100),
+            "Salariu",
+            null,
+        )
         assertEquals(null, tx.toEntity().toDomain().note)
     }
 }

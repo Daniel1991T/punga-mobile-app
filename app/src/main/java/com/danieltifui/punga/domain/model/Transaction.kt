@@ -19,5 +19,6 @@ data class Transaction(
     val category: String? = null,              // null = încă necategorizată
     val categorySource: CategorySource? = null,
     val note: String? = null,                  // notă scrisă de utilizator; null = fără notă
-    val id: Long = 0
+    val id: Long = 0,
+    val tags: List<String> = emptyList(),
 )

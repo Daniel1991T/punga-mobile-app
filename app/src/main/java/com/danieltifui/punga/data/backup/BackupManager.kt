@@ -4,7 +4,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.danieltifui.punga.data.local.PungaDatabase
+import com.danieltifui.punga.data.local.TagDao
+import com.danieltifui.punga.data.local.TagEntity
 import com.danieltifui.punga.data.local.TransactionDao
+import com.danieltifui.punga.data.local.TransactionTagEntity
 import com.danieltifui.punga.data.local.UserRuleDao
 import com.danieltifui.punga.data.settings.SettingsStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,15 +26,22 @@ class BackupManager @Inject constructor(
     private val database: PungaDatabase,
     private val transactionDao: TransactionDao,
     private val userRuleDao: UserRuleDao,
+    private val tagDao: TagDao,
     private val settings: SettingsStore
 ) {
 
     suspend fun export(uri: Uri): BackupSummary = withContext(Dispatchers.IO) {
+        val transactions = transactionDao.getAll()
+        // Id-ul tranzacției → etichetele ei; în fișier le legăm de poziția în listă
+        val tagsById = tagDao.getTransactionTags().groupBy({ it.transactionId }, { it.name })
         val data = BackupData(
-            transactions = transactionDao.getAll(),
+            transactions = transactions,
             userRules = userRuleDao.getAll(),
             dismissedSuggestions = settings.dismissedSuggestions.value,
-            hiddenSubscriptions = settings.hiddenSubscriptions.value
+            hiddenSubscriptions = settings.hiddenSubscriptions.value,
+            transactionTags = transactions.withIndex()
+                .mapNotNull { (index, tx) -> tagsById[tx.id]?.let { index to it } }
+                .toMap()
         )
         val out = context.contentResolver.openOutputStream(uri) ?: error("Nu pot scrie fișierul.")
         out.use { it.write(BackupJson.write(data).toByteArray(Charsets.UTF_8)) }
@@ -46,10 +56,22 @@ class BackupManager @Inject constructor(
 
         // Totul sau nimic: dacă ceva eșuează la mijloc, baza rămâne cum era
         database.withTransaction {
-            transactionDao.deleteAll()
+            transactionDao.deleteAll()          // legăturile cu etichetele dispar odată cu ele
+            tagDao.deleteAllTags()
             userRuleDao.deleteAll()
-            transactionDao.insertAll(data.transactions.map { it.copy(id = 0) })
+            // insertAll întoarce id-urile noi în aceeași ordine ca lista
+            val newIds = transactionDao.insertAll(data.transactions.map { it.copy(id = 0) })
             userRuleDao.insertAll(data.userRules)
+
+            val tagIds = mutableMapOf<String, Long>()
+            val links = data.transactionTags.flatMap { (index, names) ->
+                val transactionId = newIds.getOrNull(index)?.takeIf { it != -1L } ?: return@flatMap emptyList()
+                names.map { name ->
+                    val tagId = tagIds.getOrPut(name.lowercase()) { tagDao.insertTag(TagEntity(name = name)) }
+                    TransactionTagEntity(transactionId, tagId)
+                }
+            }
+            tagDao.insertLinks(links)
         }
         settings.setDismissedSuggestions(data.dismissedSuggestions)
         settings.setHiddenSubscriptions(data.hiddenSubscriptions)

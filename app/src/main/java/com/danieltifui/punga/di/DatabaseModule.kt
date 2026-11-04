@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.danieltifui.punga.data.local.Migrations
 import com.danieltifui.punga.data.local.PungaDatabase
+import com.danieltifui.punga.data.local.TagDao
 import com.danieltifui.punga.data.local.TransactionDao
 import com.danieltifui.punga.data.local.UserRuleDao
 import dagger.Module
@@ -21,7 +22,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): PungaDatabase =
         Room.databaseBuilder(context, PungaDatabase::class.java, "punga.db")
-            .addMigrations(Migrations.V1_TO_V2, Migrations.V2_TO_V3, Migrations.V3_TO_V4)
+            .addMigrations(Migrations.V1_TO_V2, Migrations.V2_TO_V3, Migrations.V3_TO_V4, Migrations.V4_TO_V5)
             .build()
 
     @Provides
@@ -29,4 +30,7 @@ object DatabaseModule {
 
     @Provides
     fun provideUserRuleDao(db: PungaDatabase): UserRuleDao = db.userRuleDao()
+
+    @Provides
+    fun provideTagDao(db: PungaDatabase): TagDao = db.tagDao()
 }

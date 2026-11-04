@@ -14,7 +14,9 @@ data class BackupData(
     val transactions: List<TransactionEntity>,
     val userRules: List<UserRuleEntity>,
     val dismissedSuggestions: Set<String>,
-    val hiddenSubscriptions: Set<String> = emptySet()
+    val hiddenSubscriptions: Set<String> = emptySet(),
+    // Etichetele, după poziția tranzacției în listă (id-urile se schimbă la restaurare)
+    val transactionTags: Map<Int, List<String>> = emptyMap()
 )
 
 // Fișierul de backup e JSON lizibil, independent de structura bazei de date:
@@ -26,7 +28,8 @@ object BackupJson {
 
     fun write(data: BackupData, createdAt: LocalDateTime = LocalDateTime.now()): String {
         val transactions = JSONArray()
-        data.transactions.forEach { tx ->
+        data.transactions.forEachIndexed { index, tx ->
+            val tags = data.transactionTags[index].orEmpty()
             transactions.put(
                 JSONObject()
                     .put("date", LocalDate.ofEpochDay(tx.epochDay).toString())
@@ -38,6 +41,7 @@ object BackupJson {
                     .put("category", tx.category ?: JSONObject.NULL)
                     .put("categorySource", tx.categorySource ?: JSONObject.NULL)
                     .put("note", tx.note ?: JSONObject.NULL)
+                    .apply { if (tags.isNotEmpty()) put("tags", JSONArray(tags)) }
             )
         }
         val rules = JSONArray()
@@ -72,7 +76,8 @@ object BackupJson {
     }
 
     private fun parse(root: JSONObject): BackupData {
-        val transactions = root.getJSONArray("transactions").objects().map { o ->
+        val objects = root.getJSONArray("transactions").objects()
+        val transactions = objects.map { o ->
             TransactionEntity(
                 epochDay = LocalDate.parse(o.getString("date")).toEpochDay(),
                 type = TransactionType.valueOf(o.getString("type")).name,
@@ -88,11 +93,16 @@ object BackupJson {
         val rules = root.getJSONArray("userRules").objects().map {
             UserRuleEntity(it.getString("keyword"), it.getString("category"))
         }
+        // Etichetele lipsesc în backup-urile vechi și la tranzacțiile fără etichete
+        val tags = objects.withIndex()
+            .associate { (index, o) -> index to o.stringSet("tags").toList() }
+            .filterValues { it.isNotEmpty() }
         return BackupData(
             transactions = transactions,
             userRules = rules,
             dismissedSuggestions = root.stringSet("dismissedSuggestions"),
-            hiddenSubscriptions = root.stringSet("hiddenSubscriptions")   // lipsește în backup-urile vechi
+            hiddenSubscriptions = root.stringSet("hiddenSubscriptions"),   // lipsește în backup-urile vechi
+            transactionTags = tags
         )
     }
 

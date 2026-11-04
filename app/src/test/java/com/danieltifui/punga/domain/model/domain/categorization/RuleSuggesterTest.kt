@@ -30,7 +30,7 @@ class RuleSuggesterTest {
         operationId = null,
         category = category,
         categorySource = source,
-        id = nextId++
+        id = nextId++,
     )
 
     @Test

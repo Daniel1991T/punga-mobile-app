@@ -32,7 +32,8 @@ class BackupJsonTest {
         ),
         userRules = listOf(UserRuleEntity("reelshort", "Abonamente și servicii digitale")),
         dismissedSuggestions = setOf("ntp|Mobilă"),
-        hiddenSubscriptions = setOf("omv petrom")
+        hiddenSubscriptions = setOf("omv petrom"),
+        transactionTags = mapOf(1 to listOf("Casă", "Renovare"))     // a doua tranzacție are două etichete
     )
 
     @Test
@@ -44,6 +45,7 @@ class BackupJsonTest {
         assertEquals(data.userRules, restored.userRules)
         assertEquals(data.dismissedSuggestions, restored.dismissedSuggestions)
         assertEquals(data.hiddenSubscriptions, restored.hiddenSubscriptions)
+        assertEquals(data.transactionTags, restored.transactionTags)
     }
 
     @Test

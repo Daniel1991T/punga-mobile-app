@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.*
@@ -43,6 +44,7 @@ import java.time.LocalDate
 @Composable
 fun SettingsScreen(
     onOpenRules: () -> Unit,
+    onOpenTags: () -> Unit,
     modifier: Modifier = Modifier,
     aiViewModel: AiViewModel = hiltViewModel(),
     viewModel: SettingsViewModel = hiltViewModel()
@@ -149,6 +151,14 @@ fun SettingsScreen(
                     title = "Categorii și reguli",
                     subtitle = "Regulile tale, cele implicite și cele sugerate",
                     onClick = onOpenRules,
+                    trailing = { Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant) }
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.Sell, tint = colors.primary,
+                    title = "Etichete",
+                    subtitle = "Cât ai cheltuit pe fiecare: vacanțe, proiecte, evenimente",
+                    onClick = onOpenTags,
                     trailing = { Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant) }
                 )
             }

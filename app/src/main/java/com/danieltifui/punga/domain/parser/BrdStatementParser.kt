@@ -83,7 +83,7 @@ class BrdStatementParser : StatementParser {
             type = type,
             amount = Money.parseRomanian(amountText),
             merchant = cashWithdrawalMerchant(description, extractMerchant(block.details, fallback = description)),
-            operationId = block.details.firstOrNull { OPERATION_ID.matches(it) }
+            operationId = block.details.firstOrNull { OPERATION_ID.matches(it) },
         )
     }
 

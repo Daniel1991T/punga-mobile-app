@@ -78,6 +78,7 @@ fun TransactionsScreen(
     val summaryState by summaryViewModel.state.collectAsStateWithLifecycle()
     val all by viewModel.all.collectAsStateWithLifecycle()
     val suggestion by viewModel.suggestion.collectAsStateWithLifecycle()
+    val tagNames by viewModel.tagNames.collectAsStateWithLifecycle()
     val monthTx = summaryState.monthTransactions
     val colors = MaterialTheme.colorScheme
 
@@ -128,7 +129,8 @@ fun TransactionsScreen(
                     (activeCategory == null || categoryOf(tx) == activeCategory) &&
                     (!aiOnly || tx.categorySource == CategorySource.AI) &&
                     (q.isEmpty() || tx.merchant.contains(q, ignoreCase = true) || tx.amount.format().contains(q) ||
-                            tx.note?.contains(q, ignoreCase = true) == true)
+                            tx.note?.contains(q, ignoreCase = true) == true ||
+                            tx.tags.any { it.contains(q, ignoreCase = true) })
         }
             .sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.id })
             .groupBy { it.date }
@@ -258,9 +260,10 @@ fun TransactionsScreen(
             tx = openTx,
             suggested = categoriesInMonth,
             sameMerchantCount = sameMerchantCount,
+            allTags = tagNames,
             onDismiss = { openId = null },
-            onConfirm = { chosen, applyToAll, note ->
-                viewModel.save(openTx, chosen, applyToAll, note)
+            onConfirm = { chosen, applyToAll, note, tags ->
+                viewModel.save(openTx, chosen, applyToAll, note, tags)
                 openId = null
             }
         )
@@ -419,7 +422,8 @@ private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
             .semantics(mergeDescendants = true) {
                 contentDescription = "${tx.merchant}, $label, $amountText lei" +
                         (if (isAi) ", categorisită de AI, de verificat" else "") +
-                        (tx.note?.let { ", notă: $it" } ?: "")
+                        (tx.note?.let { ", notă: $it" } ?: "") +
+                        (if (tx.tags.isNotEmpty()) ", etichete: ${tx.tags.joinToString()}" else "")
             }
             .heightIn(min = 72.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -443,9 +447,11 @@ private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
                 }
             }
             // Nota ta, pe un rând, sub etichetă
-            tx.note?.let {
+            // Etichetele (cu #) și nota ta, pe un rând, sub etichetă: „#Vacanță Grecia · caiet mate”
+            val extra = (tx.tags.map { "#$it" } + listOfNotNull(tx.note)).joinToString(" · ")
+            if (extra.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Text(it, style = PungaType.bodySm, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(extra, style = PungaType.bodySm, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Column(horizontalAlignment = Alignment.End) {

@@ -18,6 +18,15 @@ interface TransactionRepository {
     // Nota utilizatorului; null o șterge
     suspend fun setNote(id: Long, note: String?)
 
+    // Înlocuiește etichetele tranzacției; numele noi creează etichete noi
+    suspend fun setTags(id: Long, tags: List<String>)
+
+    // Toate etichetele, alfabetic: pentru sugestii
+    fun observeTagNames(): Flow<List<String>>
+
+    // Șterge eticheta de pe toate tranzacțiile; tranzacțiile rămân
+    suspend fun deleteTag(name: String)
+
     suspend fun getUserRules(): List<CategoryRule>
 
     suspend fun getUncategorizedMerchants(): List<String>

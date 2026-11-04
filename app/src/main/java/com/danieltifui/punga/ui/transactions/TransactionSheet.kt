@@ -4,10 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,6 +28,8 @@ import com.danieltifui.punga.domain.categorization.DefaultCategoryRules
 import com.danieltifui.punga.domain.model.CategorySource   // verifică pachetul
 import com.danieltifui.punga.domain.model.Transaction
 import com.danieltifui.punga.domain.model.TransactionType
+import com.danieltifui.punga.domain.model.TAG_MAX_LENGTH
+import com.danieltifui.punga.domain.model.cleanTagNames
 import com.danieltifui.punga.domain.model.isCredit
 import com.danieltifui.punga.ui.components.AiBadge
 import com.danieltifui.punga.ui.components.CategoryTag
@@ -40,8 +48,9 @@ fun TransactionSheet(
     tx: Transaction,
     suggested: List<String>,          // categoriile cele mai folosite în lună
     sameMerchantCount: Int,           // câte tranzacții ar afecta regula
+    allTags: List<String>,            // etichetele existente, pentru sugestii
     onDismiss: () -> Unit,
-    onConfirm: (category: String, applyToAll: Boolean, note: String) -> Unit
+    onConfirm: (category: String, applyToAll: Boolean, note: String, tags: List<String>) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val income = tx.type == TransactionType.INCOME
@@ -53,6 +62,8 @@ fun TransactionSheet(
     var applyToAll by remember(tx.id) { mutableStateOf(isAi) }
     var showAll by remember(tx.id) { mutableStateOf(false) }
     var note by remember(tx.id) { mutableStateOf(tx.note.orEmpty()) }
+    var tags by remember(tx.id) { mutableStateOf(tx.tags) }
+    var tagInput by remember(tx.id) { mutableStateOf("") }     // eticheta scrisă, încă neadăugată
 
     val allCategories = remember { DefaultCategoryRules.categories }   // vezi nota de după cod
     val shortList = remember(tx.id, suggested) { (listOf(current) + suggested).distinct().take(6) }
@@ -121,6 +132,11 @@ fun TransactionSheet(
                 maxLines = 3,
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+            )
+
+            TagEditor(
+                tags = tags, input = tagInput, allTags = allTags,
+                onTagsChange = { tags = it }, onInputChange = { tagInput = it }
             )
 
             Row(
@@ -226,7 +242,7 @@ fun TransactionSheet(
             ) {
                 TextButton(onClick = onDismiss) { Text("Anulează") }
                 // La încasări se salvează doar nota; la plăți, nota și categoria
-                Button(onClick = { onConfirm(selected, applyToAll, note) }, modifier = Modifier.height(48.dp)) {
+                Button(onClick = { onConfirm(selected, applyToAll, note, cleanTagNames(tags + tagInput)) }, modifier = Modifier.height(48.dp)) {
                     Icon(Icons.Rounded.Check, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(if (income) "Salvează" else "Confirmă")
@@ -237,3 +253,80 @@ fun TransactionSheet(
 }
 
 private const val NOTE_MAX_LENGTH = 200
+
+// Etichetele tranzacției: cele puse (cu ×), un câmp pentru una nouă și sugestii din cele existente.
+// Ce ai scris în câmp și n-ai adăugat se salvează oricum la „Confirmă”.
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun TagEditor(
+    tags: List<String>,
+    input: String,
+    allTags: List<String>,
+    onTagsChange: (List<String>) -> Unit,
+    onInputChange: (String) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+
+    fun add(name: String) {
+        onTagsChange(cleanTagNames(tags + name))
+        onInputChange("")
+    }
+
+    // Sugestii: etichetele existente care nu sunt puse și se potrivesc cu ce scrii
+    val suggestions = allTags
+        .filter { existing -> tags.none { it.equals(existing, ignoreCase = true) } }
+        .filter { input.isBlank() || it.contains(input.trim(), ignoreCase = true) }
+        .take(6)
+
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text("Etichete", style = PungaType.bodySm, color = colors.onSurfaceVariant)
+        if (tags.isNotEmpty()) {
+            FlowRow(
+                Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                tags.forEach { tag ->
+                    InputChip(
+                        selected = true,
+                        onClick = { onTagsChange(tags - tag) },
+                        label = { Text(tag, style = PungaType.label) },
+                        leadingIcon = { Icon(Icons.Rounded.Sell, null, Modifier.size(16.dp)) },
+                        trailingIcon = { Icon(Icons.Rounded.Close, contentDescription = "Scoate eticheta $tag", modifier = Modifier.size(16.dp)) },
+                        shape = MaterialTheme.shapes.small
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = input,
+            onValueChange = { onInputChange(it.take(TAG_MAX_LENGTH)) },
+            placeholder = { Text("Adaugă o etichetă, de exemplu: Vacanță Grecia") },
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (input.isNotBlank()) add(input) }),
+            trailingIcon = {
+                if (input.isNotBlank()) {
+                    IconButton(onClick = { add(input) }) { Icon(Icons.Rounded.Add, contentDescription = "Adaugă eticheta") }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        )
+        if (suggestions.isNotEmpty()) {
+            FlowRow(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                suggestions.forEach { name ->
+                    SuggestionChip(
+                        onClick = { add(name) },
+                        label = { Text("+ $name", style = PungaType.label) },
+                        shape = MaterialTheme.shapes.small
+                    )
+                }
+            }
+        }
+    }
+}

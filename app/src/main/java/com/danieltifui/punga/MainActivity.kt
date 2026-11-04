@@ -28,6 +28,7 @@ import com.danieltifui.punga.ui.navigation.Destination
 import com.danieltifui.punga.ui.navigation.PungaNavigationBar
 import com.danieltifui.punga.ui.rules.RulesScreen
 import com.danieltifui.punga.ui.settings.SettingsScreen
+import com.danieltifui.punga.ui.tags.TagsScreen
 import com.danieltifui.punga.ui.subscriptions.SubscriptionsScreen
 import com.danieltifui.punga.ui.theme.PungaTheme
 import com.danieltifui.punga.ui.transactions.TransactionsScreen
@@ -62,6 +63,7 @@ class MainActivity : ComponentActivity() {
                 var rulesOpen by rememberSaveable { mutableStateOf(false) }
                 var importOpen by rememberSaveable { mutableStateOf(false) }
                 var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
+                var tagsOpen by rememberSaveable { mutableStateOf(false) }
 
                 // Categoria aleasă în Acasă cu „Vezi toate”, până o preia ecranul Tranzacții
                 var pendingCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -76,6 +78,7 @@ class MainActivity : ComponentActivity() {
                             PungaNavigationBar(destination) {
                                 index = it.ordinal
                                 rulesOpen = false          // ieșim din Reguli când schimbi tabul
+                                tagsOpen = false
                             }
                         }
                     }
@@ -100,6 +103,8 @@ class MainActivity : ComponentActivity() {
                             SubscriptionsScreen(onBack = { subscriptionsOpen = false })
                         } else if (rulesOpen) {
                             RulesScreen(onBack = { rulesOpen = false })
+                        } else if (tagsOpen) {
+                            TagsScreen(onBack = { tagsOpen = false })
                         } else when (destination) {
                             Destination.Home -> HomeScreen(
                                 onOpenImport = { importOpen = true },
@@ -117,7 +122,10 @@ class MainActivity : ComponentActivity() {
                                 onInitialReviewConsumed = { pendingReview = false }
                             )
                             Destination.Comparison -> ComparisonScreen()
-                            Destination.Settings -> SettingsScreen(onOpenRules = { rulesOpen = true })
+                            Destination.Settings -> SettingsScreen(
+                                onOpenRules = { rulesOpen = true },
+                                onOpenTags = { tagsOpen = true }
+                            )
                         }
                     }
                 }

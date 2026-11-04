@@ -51,7 +51,7 @@ class SpendingSummarizerTest {
         amount = Money(lei * 100),
         merchant = "PDFE.COM",
         operationId = null,
-        category = category
+        category = category,
     )
 
     @Test

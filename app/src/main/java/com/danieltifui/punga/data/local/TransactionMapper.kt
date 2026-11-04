@@ -18,7 +18,8 @@ fun Transaction.toEntity() = TransactionEntity(
     note = note
 )
 
-fun TransactionEntity.toDomain() = Transaction(
+// Etichetele vin din alt tabel: le primim separat
+fun TransactionEntity.toDomain(tags: List<String> = emptyList()) = Transaction(
     date = LocalDate.ofEpochDay(epochDay),
     type = TransactionType.valueOf(type),
     amount = Money(amountMinor, currency),
@@ -27,5 +28,6 @@ fun TransactionEntity.toDomain() = Transaction(
     category = category,
     categorySource = categorySource?.let { CategorySource.valueOf(it) },
     note = note,
+    tags = tags,
     id = id
 )

@@ -20,7 +20,7 @@ class RuleBasedCategorizerTest {
         type = TransactionType.EXPENSE,
         amount = Money(1000),
         merchant = merchant,
-        operationId = null
+        operationId = null,
     )
 
     @Test
