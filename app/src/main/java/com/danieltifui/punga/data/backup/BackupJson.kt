@@ -1,10 +1,14 @@
 package com.danieltifui.punga.data.backup
 
+import com.danieltifui.punga.data.local.SalaryAllocationEntity
+import com.danieltifui.punga.data.local.SalaryMonthEntity
+import com.danieltifui.punga.data.local.SalaryRuleEntity
 import com.danieltifui.punga.data.local.StatementEntity
 import com.danieltifui.punga.data.local.TransactionEntity
 import com.danieltifui.punga.data.local.UserRuleEntity
 import com.danieltifui.punga.domain.model.CategorySource
 import com.danieltifui.punga.domain.model.TransactionType
+import com.danieltifui.punga.domain.salary.SplitKind
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -20,7 +24,11 @@ data class BackupData(
     // Etichetele, după poziția tranzacției în listă (id-urile se schimbă la restaurare)
     val transactionTags: Map<Int, List<String>> = emptyMap(),
     // Textul brut al extraselor, pentru reprocesare (lipsește în backup-urile vechi)
-    val statements: List<StatementEntity> = emptyList()
+    val statements: List<StatementEntity> = emptyList(),
+    // Împărțirea salariului (lipsește în backup-urile vechi)
+    val salaryRules: List<SalaryRuleEntity> = emptyList(),
+    val salaryMonths: List<SalaryMonthEntity> = emptyList(),
+    val salaryAllocations: List<SalaryAllocationEntity> = emptyList()
 )
 
 // Fișierul de backup e JSON lizibil, independent de structura bazei de date:
@@ -70,6 +78,30 @@ object BackupJson {
                     )
                 }
             })
+            .put("salary", JSONObject()
+                .put("rules", JSONArray().apply {
+                    data.salaryRules.forEach { r ->
+                        put(JSONObject().put("name", r.name).put("kind", r.kind).put("value", r.value).put("position", r.position))
+                    }
+                })
+                .put("months", JSONArray().apply {
+                    data.salaryMonths.forEach { m ->
+                        put(JSONObject()
+                            .put("month", m.month)
+                            .put("incomeMinor", m.incomeMinor)
+                            .put("allocations", JSONArray().apply {
+                                data.salaryAllocations.filter { it.month == m.month }.forEach { a ->
+                                    put(JSONObject()
+                                        .put("name", a.name)
+                                        .put("amountMinor", a.amountMinor)
+                                        .put("ruleKind", a.ruleKind ?: JSONObject.NULL)
+                                        .put("ruleValue", a.ruleValue ?: JSONObject.NULL)
+                                        .put("edited", a.edited)
+                                        .put("position", a.position))
+                                }
+                            }))
+                    }
+                }))
             .toString(2)
     }
 
@@ -108,6 +140,9 @@ object BackupJson {
         val rules = root.getJSONArray("userRules").objects().map {
             UserRuleEntity(it.getString("keyword"), it.getString("category"))
         }
+        val salary = root.optJSONObject("salary")
+        val salaryMonths = salary?.optJSONArray("months")?.objects().orEmpty()
+            .map { YearMonth.parse(it.getString("month")).toString() to it }
         // Etichetele lipsesc în backup-urile vechi și la tranzacțiile fără etichete
         val tags = objects.withIndex()
             .associate { (index, o) -> index to o.stringSet("tags").toList() }
@@ -125,6 +160,28 @@ object BackupJson {
                     fileName = it.stringOrNull("fileName"),
                     rawText = it.getString("rawText")
                 )
+            },
+            salaryRules = salary?.optJSONArray("rules")?.objects().orEmpty().map {
+                SalaryRuleEntity(
+                    name = it.getString("name"),
+                    kind = SplitKind.valueOf(it.getString("kind")).name,
+                    value = it.getLong("value"),
+                    position = it.getInt("position")
+                )
+            },
+            salaryMonths = salaryMonths.map { (month, o) -> SalaryMonthEntity(month, o.getLong("incomeMinor")) },
+            salaryAllocations = salaryMonths.flatMap { (month, o) ->
+                o.getJSONArray("allocations").objects().map { a ->
+                    SalaryAllocationEntity(
+                        month = month,
+                        name = a.getString("name"),
+                        amountMinor = a.getLong("amountMinor"),
+                        ruleKind = a.stringOrNull("ruleKind")?.let { SplitKind.valueOf(it).name },
+                        ruleValue = if (a.has("ruleValue") && !a.isNull("ruleValue")) a.getLong("ruleValue") else null,
+                        edited = a.optBoolean("edited"),
+                        position = a.getInt("position")
+                    )
+                }
             }
         )
     }

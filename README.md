@@ -30,6 +30,12 @@ Pungă este o aplicație Android care citește extrasele de cont BRD în format 
 - **Etichete** („Vacanță Grecia”, „Renovare”) peste categorii, cu totalul pe fiecare etichetă din toate lunile.
 - **Note** pe orice tranzacție. Căutarea găsește și după note și etichete.
 
+### Împărțirea salariului
+- **Tab-ul „Salariu”**, separat de extrase: introduci salariul unei luni, iar aplicația îl împarte pe categoriile tale.
+- **Regulile tale**: fiecare categorie primește un procent din salariu („Economii 10%”) sau o sumă fixă („Chirie 1.500 lei”).
+- **Pe lună** vezi ce primește fiecare categorie și ce a rămas nerepartizat; poți schimba o sumă doar pentru luna respectivă.
+- **Total**: cât s-a strâns pe fiecare categorie, pe an sau din toate lunile. Lunile salvate nu se schimbă când modifici regulile.
+
 ### Date și siguranță
 - **Backup și restaurare** într-un fișier JSON ales de tine.
 - **Export CSV** al tuturor tranzacțiilor.
@@ -70,7 +76,7 @@ Pentru categorizarea automată:
 | Platformă | Android 8.0+ (minSdk 26) |
 | Limbaj și UI | Kotlin, Jetpack Compose, Material 3 |
 | Arhitectură | MVVM cu StateFlow, Hilt |
-| Bază de date | Room (cu migrări de la v1 la v6) |
+| Bază de date | Room (cu migrări de la v1 la v7) |
 | Citire PDF | PdfBox-Android, cu detectarea coloanelor Debit/Credit după poziție |
 | AI local | LiteRT-LM cu Gemma 3n E4B |
 | Altele | core-splashscreen (splash animat), androidx.biometric |

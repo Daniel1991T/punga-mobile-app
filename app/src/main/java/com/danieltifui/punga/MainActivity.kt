@@ -41,6 +41,7 @@ import com.danieltifui.punga.ui.lock.LockScreen
 import com.danieltifui.punga.ui.navigation.Destination
 import com.danieltifui.punga.ui.navigation.PungaNavigationBar
 import com.danieltifui.punga.ui.rules.RulesScreen
+import com.danieltifui.punga.ui.salary.SalaryScreen
 import com.danieltifui.punga.ui.settings.SettingsScreen
 import com.danieltifui.punga.ui.tags.TagsScreen
 import com.danieltifui.punga.ui.subscriptions.SubscriptionsScreen
@@ -167,6 +168,7 @@ class MainActivity : FragmentActivity() {
                                     onInitialReviewConsumed = { pendingReview = false }
                                 )
                                 Destination.Comparison -> ComparisonScreen()
+                                Destination.Salary -> SalaryScreen()
                                 Destination.Settings -> SettingsScreen(
                                     onOpenRules = { rulesOpen = true },
                                     onOpenTags = { tagsOpen = true },

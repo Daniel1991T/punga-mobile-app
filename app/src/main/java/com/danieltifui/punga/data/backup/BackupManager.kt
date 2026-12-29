@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.danieltifui.punga.data.local.PungaDatabase
+import com.danieltifui.punga.data.local.SalaryDao
 import com.danieltifui.punga.data.local.StatementDao
 import com.danieltifui.punga.data.local.TagDao
 import com.danieltifui.punga.data.local.TagEntity
@@ -29,6 +30,7 @@ class BackupManager @Inject constructor(
     private val userRuleDao: UserRuleDao,
     private val tagDao: TagDao,
     private val statementDao: StatementDao,
+    private val salaryDao: SalaryDao,
     private val settings: SettingsStore
 ) {
 
@@ -44,7 +46,10 @@ class BackupManager @Inject constructor(
             transactionTags = transactions.withIndex()
                 .mapNotNull { (index, tx) -> tagsById[tx.id]?.let { index to it } }
                 .toMap(),
-            statements = statementDao.getAll()
+            statements = statementDao.getAll(),
+            salaryRules = salaryDao.getRules(),
+            salaryMonths = salaryDao.getMonths(),
+            salaryAllocations = salaryDao.getAllocations()
         )
         val out = context.contentResolver.openOutputStream(uri) ?: error("Nu pot scrie fișierul.")
         out.use { it.write(BackupJson.write(data).toByteArray(Charsets.UTF_8)) }
@@ -78,6 +83,12 @@ class BackupManager @Inject constructor(
 
             statementDao.deleteAll()
             statementDao.insertAll(data.statements.map { it.copy(id = 0) })
+
+            salaryDao.deleteAllRules()
+            salaryDao.deleteAllMonths()          // împărțirile lunilor dispar odată cu ele
+            salaryDao.insertRules(data.salaryRules.map { it.copy(id = 0) })
+            salaryDao.insertMonths(data.salaryMonths)
+            salaryDao.insertAllocations(data.salaryAllocations.map { it.copy(id = 0) })
         }
         settings.setDismissedSuggestions(data.dismissedSuggestions)
         settings.setHiddenSubscriptions(data.hiddenSubscriptions)

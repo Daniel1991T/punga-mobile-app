@@ -6,9 +6,11 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ enum class Destination(
     Home("Acasă", Icons.Outlined.Home, Icons.Rounded.Home),
     Transactions("Tranzacții", Icons.AutoMirrored.Outlined.ReceiptLong, Icons.AutoMirrored.Rounded.ReceiptLong),
     Comparison("Comparație", Icons.Outlined.BarChart, Icons.Rounded.BarChart),
+    Salary("Salariu", Icons.Outlined.Savings, Icons.Rounded.Savings),
     Settings("Setări", Icons.Outlined.Settings, Icons.Rounded.Settings)
 }
 

@@ -59,4 +59,27 @@ object Migrations {
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_statements_month` ON `statements` (`month`)")
         }
     }
+
+    // v6 -> v7: împărțirea salariului pe categoriile tale (reguli, luni și împărțirea fiecărei luni)
+    val V6_TO_V7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `salary_rules` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `value` INTEGER NOT NULL, `position` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `salary_months` (" +
+                        "`month` TEXT NOT NULL, `incomeMinor` INTEGER NOT NULL, PRIMARY KEY(`month`))"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `salary_allocations` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `month` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `ruleKind` TEXT, " +
+                        "`ruleValue` INTEGER, `edited` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`month`) REFERENCES `salary_months`(`month`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_salary_allocations_month` ON `salary_allocations` (`month`)")
+        }
+    }
 }
